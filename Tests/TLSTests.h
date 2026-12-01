@@ -44,7 +44,7 @@ static void StartTLSServer()
 
     std::cout << "READ";
     Buffer packet;
-    auto [size, result] = tls->ReadPacket(packet, MaxBufferSize);
+    auto [size, result] = tls->ReadPacket(packet, MaxBufferSize, 0);
     if (result<0)
     {
         perror ("Readpacket ");
@@ -98,7 +98,7 @@ void TestTLSSndRcv()
 
 
     Buffer packet;
-    auto [_, result] = tls.ReadPacket(packet, MaxBufferSize);
+    auto [_, result] = tls.ReadPacket(packet, MaxBufferSize, 0);
     if (result<=0)
     {
         perror ("Readpacket ");

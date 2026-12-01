@@ -43,11 +43,11 @@ class Acceptor
 };
 
 template <typename T>
-std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, T socket, int flags)
+std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, int o, T socket, int flags)
 {
     buffer.resize(s); //TODO fix it
 
-	int res = 0, offset = 0;
+	int res = 0, offset = o;
 	do
 	{
 		offset += res;
@@ -92,7 +92,7 @@ std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, T s
 
 	if (res<0)
 	{
-        logError(" error send ", errno);
+        logError(" error send ", errno, " res ", res);
         return std::make_tuple(offset, res);
 	}
 

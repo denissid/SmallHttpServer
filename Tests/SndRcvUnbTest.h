@@ -33,7 +33,7 @@ static void StartServerEAGAIN()
             auto clientSocket = ctx->GetSocket();
             
             std::cout << "Read packet" << std::endl;
-            auto [size, res] = clientSocket->ReadPacket(packet, MaxBufferSize);
+            auto [size, res] = clientSocket->ReadPacket(packet, MaxBufferSize, 0);
             if (res==0)
             {
                 std::cout << "exit breakout res==0" << std::endl;
@@ -58,7 +58,7 @@ static void StartServerEAGAIN()
                     std::cout << "exit alldownload" << std::endl;
                     break;
                }
-               server.AddSocket(SocketType::Read, true, std::move(ctx));
+               server.UpdateSocket( ctx->GetSocket()->Get(), SocketType::Read);
             }
         }
         while(1);
@@ -162,9 +162,9 @@ static void StartServerEAGAIN2()
         auto context = server.WaitClients(st);
         auto clientSocket = context->GetSocket();
 
-        if (context->GetType()==IOContext::Type::Read)
+        if (context->GetType()==IOContext::Type::ReadBuffer)
         {
-            auto [sizer, res] = clientSocket->ReadPacket(context->GetRefBuffer(), MaxBufferSize);
+            auto [sizer, res] = clientSocket->ReadPacket(context->GetRefReadBuffer(), MaxBufferSize, 0);
             if (res<0)
             {
                 logError ("exit breakout res<0");
@@ -175,18 +175,18 @@ static void StartServerEAGAIN2()
             {
                 logError ("End reading");
                 logError ("Change type of context");
-                context->SetType(IOContext::Type::Write);
-                server.AddSocket(SocketType::Read, true, std::move(context));
+                context->SetType(IOContext::Type::WriteBuffer);
+                server.UpdateSocket(context->GetSocket()->Get(), SocketType::Read);
 
             }
             else
             if (errno==EAGAIN)
             {
-                    std::cout << "exit alldownload" << context->GetRefBuffer() << std::endl;
-                    context->SetSize(sizer+context->GetSize());
-                    context->SetType(IOContext::Type::Read);
+                    std::cout << "exit alldownload" << context->GetRefReadBuffer() << std::endl;
+                    context->SetReadSize(sizer+context->GetReadSize());
+                    context->SetType(IOContext::Type::ReadBuffer);
                     result = 0;
-                    server.AddSocket(SocketType::Read, true, std::move(context) );
+                    server.UpdateSocket(context->GetSocket()->Get(), SocketType::Read );
                     continue;
             }
         }
@@ -217,8 +217,8 @@ static void StartServerEAGAIN2()
                break;
            }
 
-           context->SetType(IOContext::Type::Write);
-           server.AddSocket(SocketType::Write, true, std::move(context));
+           context->SetType(IOContext::Type::WriteBuffer);
+           server.UpdateSocket(context->GetSocket()->Get(), SocketType::Write);
         }
     }
     while(1);
@@ -266,7 +266,7 @@ static void TestEAGAINRead()
         do
         {
             Buffer packet;
-            auto [sizeR,res1] = cSocket.ReadPacket(packet, 3000);
+            auto [sizeR,res1] = cSocket.ReadPacket(packet, 3000, 0);
             res = res1;
             size1 = sizeR;
             p += packet;

@@ -7,9 +7,16 @@ TLSSocket::TLSSocket(int socket, TLSContext *context): m_socket(socket), m_conte
 
 TLSSocket::~TLSSocket()
 {
-    if (m_ssl!=nullptr)
-        SSL_free(m_ssl);
+    Close();
+}
 
+void TLSSocket::Close()
+{
+    if (m_ssl!=nullptr)
+    {
+        SSL_free(m_ssl);
+        m_ssl = nullptr;
+    }
 }
 
 bool TLSSocket::Connect(const std::string &hostname)
@@ -98,9 +105,9 @@ bool TLSSocket::Accept()
     return true;
 }
 
-std::tuple<int, ssize_t> TLSSocket::ReadPacket (Buffer& buffer, size_t size) const
+std::tuple<int, ssize_t> TLSSocket::ReadPacket (Buffer& buffer, size_t size, size_t offset) const
 {
-    return Read (buffer, size, m_ssl, 0);
+    return Read (buffer, size, offset, m_ssl, 0);
 }
 
  std::tuple<int, ssize_t> TLSSocket::WritePacket(const Buffer& buffer, size_t size) const

@@ -32,11 +32,11 @@ static void sig_handler(int )
 void CreateThreads (const ThreadSafeStack& stack, const std::string& folder)
 {
 	using namespace std;
-	int i = 20;//thread::hardware_concurrency();
+	int i = thread::hardware_concurrency();
 	log("Count of threads ", i);
 	while(i--)
 	{
-		jthread thr(Worker, stopSource.get_token(), std::ref(stack), folder);
+		jthread thr(Worker2, stopSource.get_token(), std::ref(stack), folder);
         threads.push_back(move(thr));
 	}
 }
@@ -82,7 +82,7 @@ int main (int argc, char** argv)
 		do
 		{
 			auto context = server.WaitClients(token);
-			stack.AddContext(std::move(context));
+			stack.AddContext(context);
         }
 		while(!token.stop_requested());
 

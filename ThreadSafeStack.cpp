@@ -7,16 +7,16 @@
 using namespace std;
 using namespace std::chrono_literals;
 
-void ThreadSafeStack::AddContext(std::unique_ptr<IOContext> i)
+void ThreadSafeStack::AddContext(std::shared_ptr<IOContext> i)
 {
     {
 	    unique_lock lock (m_mutex);
-	    m_stack.push(std::move(i));
+	    m_stack.push(i);
     }
 	cv.notify_one();
 }
 
-std::expected<std::unique_ptr<IOContext>, ThreadStackErr> ThreadSafeStack::GetContext(std::stop_token st) const
+std::expected<std::shared_ptr<IOContext>, ThreadStackErr> ThreadSafeStack::GetContext(std::stop_token st) const
 { 
     if (st.stop_requested())
     {

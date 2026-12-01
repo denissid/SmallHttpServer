@@ -17,7 +17,7 @@ enum class ThreadStackErr
 
 class ThreadSafeStack
 {
-		mutable std::stack <std::unique_ptr<IOContext> > m_stack;
+		mutable std::stack <std::shared_ptr<IOContext> > m_stack;
 		mutable std::mutex m_mutex;
 		mutable std::condition_variable_any cv;
 
@@ -25,8 +25,8 @@ class ThreadSafeStack
 	
 		ThreadSafeStack() = default;
 
-		void AddContext(std::unique_ptr<IOContext> context);
-        std::expected<std::unique_ptr<IOContext>, ThreadStackErr>  GetContext(std::stop_token st) const;
+		void AddContext(std::shared_ptr<IOContext> context);
+        std::expected<std::shared_ptr<IOContext>, ThreadStackErr>  GetContext(std::stop_token st) const;
 
 		~ThreadSafeStack();
 

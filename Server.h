@@ -13,7 +13,7 @@ class Server
 {
 	    int m_epoll = -1;
         int m_wake_fd  = -1;
-        std::unordered_map<int, std::unique_ptr<IOContext> > m_contexts;
+        std::unordered_map<int, std::shared_ptr<IOContext> > m_contexts;
         std::unordered_map<int, std::unique_ptr<ServerSocket> > m_serverSockets;
         TLSContext m_tlsContext;
 
@@ -22,7 +22,7 @@ class Server
 		Server ();
 		~Server ();
 
-		std::unique_ptr<IOContext> WaitClients(std::stop_token st);
+		std::shared_ptr<IOContext> WaitClients(std::stop_token st);
         void CreateEpoll();
 
         int GetStopFd()
@@ -31,7 +31,9 @@ class Server
         }
 
         void AddSocket(std::unique_ptr<ServerSocket> s);
-        void AddSocket(SocketType st, bool isUpdate, std::unique_ptr<IOContext> c);
+        //void AddSocket(SocketType st, bool isUpdate);
+
+        void UpdateSocket(int socket, SocketType socketType);
 
 		Server(const Server&) = delete;
 		Server& operator= (const Server&) = delete;

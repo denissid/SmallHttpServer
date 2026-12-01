@@ -54,7 +54,7 @@ struct Packet
 		return std::string("GET")==params.at("command"); 
 	}
 
-    Connection IsKeepAlive() const 
+    Connection GetConnection() const 
     {
         std::string val = params.at("Connection");
         std::transform(begin(val), end(val), begin(val), [](char c)

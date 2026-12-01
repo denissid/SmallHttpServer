@@ -47,11 +47,22 @@ Server::Server (): m_epoll(-1), m_tlsContext(true)
     epoll_ctl(m_epoll, EPOLL_CTL_ADD, m_wake_fd, &ev);
 }
 
-std::unique_ptr<IOContext> Server::WaitClients(std::stop_token st)
+std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
 {
+    static auto callback = [this](int i, SocketType tp) {
+     UpdateSocket(i, tp);
+    };
+
+
+    log("before removed ", m_contexts.size() );
+    int cdel = erase_if(m_contexts, [](auto &pair){ return pair.second->IsClose(); } );
+    if (cdel>0)
+    {
+        log("sockets were removed ", cdel, " ", m_contexts.size() );
+    }
+
 	do
 	{
-       // Log() << "WAIT " << std::endl;
 		epoll_event Events[max_events] = {0};
 		const size_t countEvents = epoll_wait(m_epoll, Events, max_events, -1);
 		if (countEvents==-1)
@@ -70,7 +81,7 @@ std::unique_ptr<IOContext> Server::WaitClients(std::stop_token st)
                 uint64_t val;
                 read(m_wake_fd, &val, sizeof(val));
                 log("epoll_wait interrupted via eventfd!");
-                return nullptr;
+                return {nullptr};
             }
 
             log("master socket ", socket);
@@ -83,8 +94,10 @@ std::unique_ptr<IOContext> Server::WaitClients(std::stop_token st)
                     {
                         log("Connect to secure socket 8080 ");
                         Acceptor acceptor(s->Get(), &m_tlsContext);
-                        auto soc =  s->Accept(acceptor);
-                        return std::make_unique<IOContext>(IOContext::Type::Read, std::move(soc));
+                        auto socket =  s->Accept(acceptor);
+                        auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socket), callback);
+                        auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
+                        return r.first->second;
                     }
                     else
                     {
@@ -97,7 +110,6 @@ std::unique_ptr<IOContext> Server::WaitClients(std::stop_token st)
                         }
                         SetNonblock(clientSocket);
                         AddClientSocket(clientSocket, SocketType::Read, false);
-                        //return acceptor(); //s->Accept(acceptor);
                     }
             }
             else
@@ -106,15 +118,15 @@ std::unique_ptr<IOContext> Server::WaitClients(std::stop_token st)
                 if (s==end(m_contexts))
                 {
                     log("Create client socket and context ");
-                    auto soc = std::make_unique<ClientSocket>(socket);
-                    return std::make_unique<IOContext> (IOContext::Type::Read, std::move(soc));
+                    auto socketPtr = std::make_unique<ClientSocket>(socket);
+                    auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socketPtr), callback);
+                    auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
+                    return r.first->second;
                 }
                 else
                 {
                     log("use already created client socket ");
-                    auto client = move(s->second);
-                    m_contexts.erase(s);
-                    return move(client);
+                    return s->second;
                 }
 		    }
         }
@@ -136,7 +148,6 @@ void Server::DeleteSocket (int socket)
 	{
 		logError("epoll_ctl del", errno) ;
 	}
-
 }
 
 void Server::AddSocket(std::unique_ptr<ServerSocket> s)
@@ -158,12 +169,9 @@ void Server::AddSocket (int socket)
 	}
 }
 
-void Server::AddSocket(SocketType st, bool isUpdate, std::unique_ptr<IOContext> context)
+void Server::UpdateSocket(int socket, SocketType socketType)
 {
-    int lsoc = context->GetSocket()->Get();
-    AddClientSocket(lsoc, st, isUpdate);
-    //m_sockets.insert({socket->Get(), std::move(socket)});
-    m_contexts.insert({lsoc, std::move(context)});
+    AddClientSocket(socket, socketType, true);
 }
 
 void Server::AddClientSocket(int socket, SocketType st, bool isUpdate)
@@ -185,7 +193,6 @@ void Server::AddClientSocket(int socket, SocketType st, bool isUpdate)
 		logError("epoll_ctl add non blocksocket", errno);
 		throw NetException("add socket in epoll");
 	}
-
 }
 
 Server::~Server ()

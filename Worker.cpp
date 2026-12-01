@@ -49,7 +49,7 @@ namespace Commander
         stringstream body;
         body << file.rdbuf();
 
-        Packet::Connection connection = packet.IsKeepAlive();
+        Packet::Connection connection = packet.GetConnection();
         if (connection==Packet::Connection::KeepAlive)
         {
             logError("Packet contains keep-alive");
@@ -65,7 +65,7 @@ namespace Commander
         }
 
         message = HTTPResponses::Create200(body.str(), contentType, true);
-        logError(message);
+        //logError(message);
 
         return message;
 
@@ -120,7 +120,7 @@ namespace Commander
         stringstream body;
         body << file.rdbuf();
 
-        Packet::Connection connection = packet.IsKeepAlive();
+        Packet::Connection connection = packet.GetConnection();
         if (connection==Packet::Connection::KeepAlive)
         {
             logError("Packet contains keep-alive");
@@ -194,8 +194,8 @@ void Worker (std::stop_token st, const ThreadSafeStack& stack, const std::string
 
 
                 Buffer buffer;
-                auto [size, result] = socket->ReadPacket(buffer, MaxBufferSize);
-                if (result<=0)
+                auto [size, result] = socket->ReadPacket(buffer, MaxBufferSize, 0);
+                if (result<0)
                 {
                     if (result<0 && errno==EAGAIN)
                     {
@@ -207,12 +207,12 @@ void Worker (std::stop_token st, const ThreadSafeStack& stack, const std::string
                 }
 
                 Packet packet = HTTPPacket::Parse(buffer);
-                isKA = packet.IsKeepAlive()==Packet::Connection::Close ? false : true;
+                isKA = packet.GetConnection()==Packet::Connection::Close ? false : true;
                 if (packet.IsGETMethod())
                 {
                     auto respond = Commander::CreateRespond (packet, directory);
                     auto [size, result]  = socket->WritePacket(respond, respond.size());
-                    if (result<=0)
+                    if (result<0)
                     {
                         if (result<0 && errno==EAGAIN)
                         {
@@ -241,4 +241,146 @@ void Worker (std::stop_token st, const ThreadSafeStack& stack, const std::string
 		WriteLog ("Thread exception");
 	}
 
+}
+
+
+void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::string& directory)
+{
+	try
+	{
+        using namespace std;
+        do
+        {
+            auto ctx = stack.GetContext(st);
+            if (!ctx)
+            {
+                auto err = ctx.error();
+                continue;
+            }
+
+            auto& context = *ctx;
+            auto socket = context->GetSocket();
+            if (socket==nullptr)
+            {
+                continue;
+            }
+
+            stringstream ss;
+            ss << std::this_thread::get_id();
+            log("Thread id ", ss.str());
+
+            if (!socket->IsAlive())
+            {
+                logError("Socket is not alive");
+                continue;
+            }
+
+            switch(context->GetType())
+            {
+                case IOContext::Type::ReadBuffer:
+                {
+                    int poffset = context->GetReadSize();
+                    auto [offsetr, res] = socket->ReadPacket(context->GetRefReadBuffer(), MaxBufferSize, poffset);
+                    if (res<0)
+                    {
+                        logError ("exit breakout res<0");
+                    }
+                    else
+                    if (res==0)
+                    {
+                        if (offsetr==0)
+                        {
+                            log("break");
+                            continue;
+                        }
+
+                        logError ("End reading");
+                        logError ("Change type of context");
+
+                        if (!context->GetRefReadBuffer().empty())
+                        {
+                            context->SetReadSize(offsetr+context->GetReadSize());
+                            context->Update(IOContext::Type::ProcessBuffer, SocketType::Read);
+                        }
+                        else
+                        {
+                            //empty buffer try read once again
+                            context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                        }
+                   }
+                   else
+                   if (errno==EAGAIN)
+                   {
+                      //  std::cout << "EAGAIN download" << context->GetRefReadBuffer() << std::endl;
+
+                        context->SetReadSize(offsetr+context->GetReadSize()+res);
+                        context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                   }
+                }
+                case IOContext::Type::ProcessBuffer:
+                { 
+                    if (!context->GetRefReadBuffer().empty())
+                    {
+                        Packet packet = HTTPPacket::Parse(context->GetRefReadBuffer());
+                        auto typeConnection = packet.GetConnection();
+                        if (typeConnection==Packet::Connection::Close ||
+                            typeConnection==Packet::Connection::Empty)
+                        {
+                            context->CloseLater();
+                        }
+                        //else we have keep alive
+
+                        if (packet.IsGETMethod())
+                        {
+                            auto respond = Commander::CreateRespond (packet, directory);
+                            context->SetWriteSize(respond.size());
+                            context->SetWriteBuffer(respond);
+                        }
+                        else
+                        {
+                            logError("Get method wasn't found packet is corrupted");
+                            continue;
+                        }
+
+                        context->Update(IOContext::Type::WriteBuffer, SocketType::Read);
+                    }
+                }
+                case IOContext::Type::WriteBuffer:
+                {
+                    auto [offsetw, result]  = socket->WritePacket(context->GetRefWriteBuffer(), context->GetWriteSize() );
+
+                    if (result<0)
+                    {
+                        perror("Error of write");
+                    }
+                    else
+                    if (errno==EAGAIN)
+                    {
+                        context->SetWriteSize(offsetw+context->GetWriteSize()+result);
+                        context->Update(IOContext::Type::WriteBuffer, SocketType::Write);
+                    }
+                    else
+                    {
+                        context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                        log ("send responce succesfully offset ", offsetw, ", ", result);
+                    }
+                }
+            }
+
+            log("return socket in epoll");
+
+        }
+        while(!st.stop_requested());
+
+	}
+	catch (const std::exception& e)
+	{
+		WriteLog (e.what());
+	}
+	catch (...)
+	{
+		WriteLog ("Thread exception");
+	}
+
+	WriteLog ("EXT Thread");
 }

@@ -65,9 +65,9 @@ bool ClientSocket::IsAlive() const
     return r>0;
 }
 
-std::tuple<int, ssize_t> ClientSocket::ReadPacket(Buffer& buffer, size_t size) const
+std::tuple<int, ssize_t> ClientSocket::ReadPacket(Buffer& buffer, size_t size, size_t offset) const
 {
-    return Read (buffer, size, m_socket, MSG_NOSIGNAL);
+    return Read (buffer, size, offset, m_socket, MSG_NOSIGNAL);
 }
 
 std::tuple<int, ssize_t> ClientSocket::WritePacket (const Buffer& buffer, size_t size) const 
@@ -75,7 +75,7 @@ std::tuple<int, ssize_t> ClientSocket::WritePacket (const Buffer& buffer, size_t
     return Write(buffer, size, m_socket, MSG_NOSIGNAL);
 }
 
-void ClientSocket::CloseSocket()
+void ClientSocket::Close()
 {
 	if (m_socket!=-1)
 	{
@@ -88,6 +88,6 @@ void ClientSocket::CloseSocket()
 
 ClientSocket::~ClientSocket ()
 {
-        CloseSocket();
+        Close();
 }
 

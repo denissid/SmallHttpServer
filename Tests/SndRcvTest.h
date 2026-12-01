@@ -33,7 +33,7 @@ static void StartServer()
         clientSocket->SetTimeout();
 
         Buffer packet;
-        auto [size, result] = clientSocket->ReadPacket(packet, MaxBufferSize);
+        auto [size, result] = clientSocket->ReadPacket(packet, MaxBufferSize, 0);
         if (result<0)
         {
             perror ("Readpacket ");
@@ -85,7 +85,7 @@ static void TestSndRcv()
     }
 
     Buffer packet;
-    auto [_, result] = cSocket.ReadPacket(packet, MaxBufferSize);
+    auto [_, result] = cSocket.ReadPacket(packet, MaxBufferSize, 0);
     if (result<0)
     {
         perror ("Readpacket ");

@@ -55,7 +55,7 @@ Packet Parse (const Buffer& buffer)
 
 	if (i==string::npos)
 	{
-		throw ParseException("\r\n wasn't found");
+		throw ParseException("'\'r''\'n' wasn't found");
 	}
 
 	size_t b = 0;
