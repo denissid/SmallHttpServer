@@ -53,7 +53,7 @@ static void StartTLSServer()
      }
 
 
-    auto [_, result1] = tls->WritePacket(packet, packet.size() );
+    auto [_, result1] = tls->WritePacket(packet, packet.size(), 0 );
     if (result1<0)
     {
         perror ("Writepacket ");
@@ -88,7 +88,7 @@ void TestTLSSndRcv()
     }
 
     Buffer packetGet = HTTPRequest::CreateGET("127.0.0.1", "8080");
-    auto [size,result1] = tls.WritePacket(packetGet, packetGet.size());
+    auto [size,result1] = tls.WritePacket(packetGet, packetGet.size(), 0);
     if (result1<=0)
     {
         perror ("Writepacket ");

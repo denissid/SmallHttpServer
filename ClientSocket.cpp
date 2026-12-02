@@ -70,9 +70,9 @@ std::tuple<int, ssize_t> ClientSocket::ReadPacket(Buffer& buffer, size_t size, s
     return Read (buffer, size, offset, m_socket, MSG_NOSIGNAL);
 }
 
-std::tuple<int, ssize_t> ClientSocket::WritePacket (const Buffer& buffer, size_t size) const 
+std::tuple<int, ssize_t> ClientSocket::WritePacket (const Buffer& buffer, size_t size, size_t offset) const 
 {
-    return Write(buffer, size, m_socket, MSG_NOSIGNAL);
+    return Write(buffer, size, offset, m_socket, MSG_NOSIGNAL);
 }
 
 void ClientSocket::Close()

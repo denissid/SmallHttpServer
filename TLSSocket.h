@@ -31,7 +31,7 @@ class TLSSocket: public Socket
         void Close();
 
         std::tuple<int, ssize_t> ReadPacket (Buffer& buffer, size_t size, size_t offset) const;
-        std::tuple<int, ssize_t> WritePacket(const Buffer& buffer, size_t size) const;
+        std::tuple<int, ssize_t> WritePacket(const Buffer& buffer, size_t size, size_t offset) const;
 
         int Get() const
         {

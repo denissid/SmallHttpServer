@@ -110,9 +110,9 @@ std::tuple<int, ssize_t> TLSSocket::ReadPacket (Buffer& buffer, size_t size, siz
     return Read (buffer, size, offset, m_ssl, 0);
 }
 
- std::tuple<int, ssize_t> TLSSocket::WritePacket(const Buffer& buffer, size_t size) const
+ std::tuple<int, ssize_t> TLSSocket::WritePacket(const Buffer& buffer, size_t size, size_t offset) const
 {
-    return Write(buffer, size, m_ssl, 0);
+    return Write(buffer, size, offset, m_ssl, 0);
 }
 
 void TLSSocket::shutdown()

@@ -43,7 +43,7 @@ class Acceptor
 };
 
 template <typename T>
-std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, int o, T socket, int flags)
+std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, int flags)
 {
     buffer.resize(s); //TODO fix it
 
@@ -76,9 +76,9 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, int o, T socket, int fl
 }
 
 template <typename T>
-std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, T socket, int flags)
+std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, size_t o, T socket, int flags)
 {	
-    int res = 0, offset = 0;
+    int res = 0, offset = o;
 	do
 	{
 		offset += res;

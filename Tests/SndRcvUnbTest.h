@@ -94,7 +94,7 @@ static void TestEAGAINWrite()
         do
         { 
             auto part = packetGet.substr(pos, sizeTail);
-            auto [_,result] = cSocket.WritePacket(part, sizeTail);
+            auto [_,result] = cSocket.WritePacket(part, sizeTail, 0);
       
             if (result>0)
             {
@@ -194,7 +194,7 @@ static void StartServerEAGAIN2()
         int sndbuf = 2024;
         setsockopt(clientSocket->Get(), SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
         std::cout << "Write packet" << std::endl;
-        auto [sz,res] = clientSocket->WritePacket(packetS, size);
+        auto [sz,res] = clientSocket->WritePacket(packetS, size, 0);
         if (res<0 && errno!=EAGAIN)
         {
             std::cout << "exit breakout res==0 " << res << "send " << sz << std::endl;
@@ -245,7 +245,7 @@ static void TestEAGAINRead()
         int pos = 0;
         do
         { 
-            auto [_,result] = cSocket.WritePacket(packetGet, size);
+            auto [_,result] = cSocket.WritePacket(packetGet, size, 0);
             if (result>0)
             {
                 std::cout << "sended size " << result << std::endl;

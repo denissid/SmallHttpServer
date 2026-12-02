@@ -16,7 +16,7 @@ class ClientSocket: public Socket
         bool Connect(const std::string& ip, int port);
         void SetTimeout ();
 		std::tuple<int, ssize_t> ReadPacket(Buffer& packet, size_t size, size_t offset) const;
-		std::tuple<int, ssize_t> WritePacket (const Buffer& packet, size_t size) const;
+		std::tuple<int, ssize_t> WritePacket (const Buffer& packet, size_t size, size_t offset) const;
         bool IsAlive() const;
         int Get() const
         {

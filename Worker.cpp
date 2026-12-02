@@ -211,7 +211,7 @@ void Worker (std::stop_token st, const ThreadSafeStack& stack, const std::string
                 if (packet.IsGETMethod())
                 {
                     auto respond = Commander::CreateRespond (packet, directory);
-                    auto [size, result]  = socket->WritePacket(respond, respond.size());
+                    auto [size, result]  = socket->WritePacket(respond, respond.size(), 0);
                     if (result<0)
                     {
                         if (result<0 && errno==EAGAIN)
@@ -299,7 +299,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
 
                         if (!context->GetRefReadBuffer().empty())
                         {
-                            context->SetReadSize(offsetr+context->GetReadSize());
+                            context->SetReadSize(offsetr+context->GetReadSize()+res);
                             context->Update(IOContext::Type::ProcessBuffer, SocketType::Read);
                         }
                         else
@@ -338,6 +338,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         }
                         else
                         {
+                            context->CloseLater();
                             logError("Get method wasn't found packet is corrupted");
                             continue;
                         }
@@ -347,7 +348,8 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                 }
                 case IOContext::Type::WriteBuffer:
                 {
-                    auto [offsetw, result]  = socket->WritePacket(context->GetRefWriteBuffer(), context->GetWriteSize() );
+                    size_t offset = context->GetRefWriteBuffer().size() - context->GetWriteSize();
+                    auto [offsetw, result]  = socket->WritePacket(context->GetRefWriteBuffer(), context->GetWriteSize(), offset );
 
                     if (result<0)
                     {
@@ -356,7 +358,8 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                     else
                     if (errno==EAGAIN)
                     {
-                        context->SetWriteSize(offsetw+context->GetWriteSize()+result);
+                        int size = context->GetWriteSize();
+                        context->SetWriteSize(size - offsetw + result);
                         context->Update(IOContext::Type::WriteBuffer, SocketType::Write);
                     }
                     else
