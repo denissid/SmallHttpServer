@@ -9,6 +9,7 @@ int main (int argc, char** argv)
 {
     TestExtract();
 	TestGETParse();
+    TestHttpVersion();
 	TestSplit();
     TestGetContentType();
 

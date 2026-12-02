@@ -84,6 +84,12 @@ Packet Parse (const Buffer& buffer)
 	string path = header.substr(k, z-k);
 	packet.AddParam("path", path);
 
+    //extract HTTP/1.1
+	size_t v = header.find_first_of("H", z);
+    string httpVersion = header.substr(v, i-v);
+    //std::cout << httpVersion << std::endl;
+	packet.AddParam("httpver", httpVersion);
+
     const std::string nameField = "Connection";
     string valueConnection = ExtractField(buffer, nameField);
     packet.AddParam(nameField, valueConnection);

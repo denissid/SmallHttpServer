@@ -67,7 +67,14 @@ struct Packet
             if(val=="Close")
             return Connection::Close;
         else
-            return Connection::Empty;
+            if (params.at("httpver")=="HTTP/1.1")
+            {
+                return Connection::KeepAlive;
+            }
+            else
+            {
+                return Connection::Empty;
+            }
     }
 };
 
