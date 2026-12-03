@@ -70,7 +70,6 @@ std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
 			perror("WaitClient ");
 			throw NetException("Error epoll_wait create");
 		}
-
         log("Count events ", countEvents);
 
 		for ( size_t i = 0; i < countEvents; ++i)

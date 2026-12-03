@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <sys/times.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -23,7 +24,10 @@ using namespace std;
 
 ClientSocket::ClientSocket (int socket):m_socket(socket)
 {
-		log("SOCKET ", m_socket);
+        log("SOCKET ", m_socket);
+        //todo 
+        int flag = 1;
+        setsockopt(m_socket, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag));
 }
 
 void ClientSocket::SetTimeout ()
