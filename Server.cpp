@@ -17,6 +17,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <future>
+#include <cstring>
 
 #include "Exceptions.h"
 #include "Logger.h"
@@ -28,7 +29,7 @@ using namespace std;
 
 namespace 
 {
-	const int max_events = 300;
+	const int max_events = 2000;
 }
 
 Server::Server (): m_epoll(-1), m_tlsContext(true)
@@ -49,82 +50,106 @@ Server::Server (): m_epoll(-1), m_tlsContext(true)
 
 std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
 {
-    static auto callback = [this](int i, SocketType tp) {
+    static auto updateCallback = [this](int i, SocketType tp) {
      UpdateSocket(i, tp);
     };
 
+   static auto deleteCallback = [this](int i) {
+     DeleteSocket(i);
+    };
 
-    log("before removed ", m_contexts.size() );
-    int cdel = erase_if(m_contexts, [](auto &pair){ return pair.second->IsClose(); } );
-    if (cdel>0)
+    do
     {
-        log("sockets were removed ", cdel, " ", m_contexts.size() );
-    }
+        //log("before removed ", m_contexts.size() );
+        int cdel = erase_if(m_contexts, [this](auto &pair)
+                {
+                    if (pair.second->IsCloseSocket())
+                    {
+                        DeleteSocket(pair.first);
+                        pair.second->GetSocket()->Close();
+                        log("socket closed (", pair.first,")", pair.second->GetReason());
+                        return true;
+                    }
+                    return false;
+                } );
+        if (cdel>0)
+        {
+            log("sockets were removed ", cdel, " ", m_contexts.size() );
+        }
 
-	do
-	{
 		epoll_event Events[max_events] = {0};
-		const size_t countEvents = epoll_wait(m_epoll, Events, max_events, -1);
+		size_t countEvents = epoll_wait(m_epoll, Events, max_events, -1);
 		if (countEvents==-1)
 		{
+            if (errno == EINTR)
+            {
+                //strace fix
+                continue;
+            }
 			perror("WaitClient ");
 			throw NetException("Error epoll_wait create");
 		}
-        log("Count events ", countEvents);
 
 		for ( size_t i = 0; i < countEvents; ++i)
 		{
             int socket = Events[i].data.fd;
             if (socket==m_wake_fd)
             {
-                uint64_t val;
+                uint64_t val=0;
                 read(m_wake_fd, &val, sizeof(val));
                 log("epoll_wait interrupted via eventfd!");
                 return {nullptr};
             }
 
-            log("master socket ", socket);
             auto it =  m_serverSockets.find(socket);
 
 			if (it!=end(m_serverSockets))
 			{
+                    log("master socket ", socket);
                     auto &s = it->second;
                     if (s->IsSecure())
                     {
                         log("Connect to secure socket 8080 ");
                         Acceptor acceptor(s->Get(), &m_tlsContext);
                         auto socket =  s->Accept(acceptor);
-                        auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socket), callback);
+                        auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socket), updateCallback, deleteCallback);
                         auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
                         return r.first->second;
                     }
                     else
                     {
-                        log("Connect to  socket  2000 ");
+                        log("Connect to  socket  2000 socket for acceptor ", s->Get());
                         Acceptor acceptor(s->Get());
                         int clientSocket  = acceptor.AcceptSocket();
                         if (clientSocket<0)
                         {
-                            logError("client socket return error");
+                            countEvents = 0;
+                            logError("client socket return error ", std::strerror(errno), " client socket {", clientSocket,"} " );
+                            break;
+
+                            throw NetException("acceptor return error ");
                         }
+
                         SetNonblock(clientSocket);
                         AddClientSocket(clientSocket, SocketType::Read, false);
                     }
             }
             else
             {
-                auto s = m_contexts.find(socket); 
+                log("client socket ", socket);
+                auto s = m_contexts.find(socket);
                 if (s==end(m_contexts))
                 {
                     log("Create client socket and context ");
                     auto socketPtr = std::make_unique<ClientSocket>(socket);
-                    auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socketPtr), callback);
+                    auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socketPtr), updateCallback, deleteCallback);
                     auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
+                    assert(r.second);
                     return r.first->second;
                 }
                 else
                 {
-                    log("use already created client socket ");
+                    log("use already created client socket ", s->second->GetSocket()->Get());
                     return s->second;
                 }
 		    }
@@ -137,10 +162,13 @@ std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
 }
 
 void Server::DeleteSocket (int socket)
-{	
+{
+    if (socket<0)
+        return;
+
+    logError("del socket fromt epoll", socket) ;
     epoll_event event = {0};
 	event.data.fd = socket;
-	event.events = EPOLLIN;
 	int err = epoll_ctl(m_epoll, EPOLL_CTL_DEL, socket, &event);
 
 	if (err==-1)
@@ -156,7 +184,7 @@ void Server::AddSocket(std::unique_ptr<ServerSocket> s)
 }
 
 void Server::AddSocket (int socket)
-{	
+{
     epoll_event event = {0};
 	event.data.fd = socket;
 	event.events = EPOLLIN;
@@ -174,34 +202,33 @@ void Server::UpdateSocket(int socket, SocketType socketType)
 }
 
 void Server::AddClientSocket(int socket, SocketType st, bool isUpdate)
-{ 
+{
     if (st==SocketType::None)
         throw NetException ("Unknown socket type");
 
     epoll_event event = {0};
 	event.data.fd = socket;
 
-    int flag = EPOLLIN; 
+    int flag = EPOLLIN;
     if (st==SocketType::Write)
        flag |= EPOLLOUT;
 
-	event.events = flag | EPOLLET| EPOLLONESHOT;
+	event.events = flag | EPOLLONESHOT;
 	int err = epoll_ctl(m_epoll, isUpdate ? EPOLL_CTL_MOD : EPOLL_CTL_ADD, socket, &event);
     if (err==-1)
 	{
-		logError("epoll_ctl add non blocksocket", errno);
-		throw NetException("add socket in epoll");
+		logError("epoll_ctl add non blocksocket ", errno, " socket ", socket, " update ", isUpdate );
+        logError("epoll_ctl socket  ", m_epoll);
 	}
 }
 
 Server::~Server ()
-{	
-    for_each(begin(m_serverSockets), end(m_serverSockets), 
+{
+    for_each(begin(m_serverSockets), end(m_serverSockets),
             [this] (auto &s)
             {
                 DeleteSocket(s.second->Get());
             }
         );
-
 }
 

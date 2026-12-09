@@ -89,6 +89,11 @@ int main (int argc, char** argv)
 		do
 		{
 			auto context = server.WaitClients(token);
+            size_t size = stack.GetSize();
+            if (size>0)
+            {
+                logError("Size thread stack777 ", size);
+            }
 			stack.AddContext(context);
         }
 		while(!token.stop_requested());

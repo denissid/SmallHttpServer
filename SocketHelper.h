@@ -43,7 +43,7 @@ class Acceptor
 };
 
 template <typename T>
-std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, int flags)
+std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, bool nonBlock, int flags)
 {
     buffer.resize(s); //TODO fix it
 
@@ -51,23 +51,31 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, int
 	do
 	{
 		offset += res;
-        if (HTTPPacket::IsBlankLine(offset, buffer))
-        {
-            log("stop reading from socket (reason blank line) ");
-            break;
-        }
 
         if constexpr( std::is_integral<T>::value )
             res = recv(socket, (void*)&buffer[offset], buffer.size()-offset, flags);
         else
             res = SSL_read((SSL*)socket, (void*)&buffer[offset], buffer.size()-offset);
+
+        if (res>0 && HTTPPacket::IsBlankLine(res, buffer))
+        {
+		    offset += res;
+            res = 0;
+            log("stop reading from socket (reason blank line) ");
+            break;
+        }
+
+        if (nonBlock)
+            break;
     }
 	while (res>0 && offset<buffer.size());
+
+    if (nonBlock && res>0)
+		offset += res;
 
     if (res<0)
     {
         logError(" errno recv '", errno, "' res (", res, ")");
-
         return std::make_tuple(offset,res);
     }
 
@@ -76,7 +84,7 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, int
 }
 
 template <typename T>
-std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, size_t o, T socket, int flags)
+std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, size_t o, T socket, bool nonBlock, int flags)
 {	
     int res = 0, offset = o;
 	do
@@ -87,12 +95,20 @@ std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, siz
 		    res = send (socket, &buffer[offset], bsize-offset, MSG_NOSIGNAL);
         else
             res = SSL_write(socket, &buffer[offset], buffer.size()-offset);
+
+        if(nonBlock)
+            break;
 	}
 	while ( offset<buffer.size() && res>0);
 
+    if (nonBlock && res>0)
+		offset += res;
+
 	if (res<0)
 	{
-        logError(" error send ", errno, " res ", res);
+        logError(" error send ", errno, " res ", res );
+        if constexpr( std::is_integral<T>::value )
+            logError(" socket ", (int)socket );
         return std::make_tuple(offset, res);
 	}
 

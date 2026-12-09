@@ -26,7 +26,7 @@ int Acceptor::AcceptSocket() const
     int clientSocket = accept (m_socket, (sockaddr*)&clientAddress, &clientLen);
     if (clientSocket<0)
     {
-        logError("accept ", errno);
+        logError("accept error", errno);
         return -1;
     }
     char address_buffer[100]={0};

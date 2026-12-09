@@ -81,7 +81,7 @@ struct Packet
 namespace HTTPPacket
 {
         std::string ExtractField(const Buffer& buffer, const std::string& field);
-        bool IsBlankLine(const int offset, const Buffer &buffer);
+        bool IsBlankLine(const size_t offset, const Buffer &buffer);
 		Packet Parse (const Buffer& buffer);
 		std::vector<std::string> Split (const Buffer& buffer);
 }
@@ -96,7 +96,7 @@ namespace HTTPResponses
 		Buffer Create200 (const std::string& dataFile, const std::string &contentType, bool isKeepAlive=true);
 
         Buffer Create400(bool isKeepAlive=false);
-		Buffer Create404 (bool isKeepAlive=false);
+		Buffer Create404 (bool isKeepAlive=true);
 }
 
 namespace FileHelper 

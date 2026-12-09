@@ -4,6 +4,7 @@
 #include <functional>
 #include <cassert>
 
+#include "Logger.h"
 struct IOContext
 {
 
@@ -30,69 +31,29 @@ struct IOContext
     //used at the end of completing to update the state of context and socket
     //it changes state of socket in epoll
     std::function<void(int, SocketType)> m_updater;
+    //delete socket from epoll
+    std::function<void(int)> m_del;
 
-    bool m_isClose = false;
+    std::atomic_flag m_isClose { false };
 
-    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, SocketType)> f): m_rsize(0), m_wsize(0), m_tp(tp), m_updater(f)
+    bool m_closeLater = false;
+    std::string mReason;
+
+    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, SocketType)> f, std::function<void(int)> del)
+        : m_rsize(0), m_wsize(0), m_tp(tp), m_updater(f), m_del(del)
     {
         m_socket = std::move(socket);
     }
 
     ~IOContext()
     {
-        if (m_isClose)
-        {
-            m_socket->Close();
-        }
+        log("Context close~", m_socket->Get() );
+        m_del(m_socket->Get());
+        m_socket->Close();
     }
 
-    IOContext(IOContext &&t)
-    {
-        m_tp = t.m_tp;
-        m_readbuffer = std::move(t.m_readbuffer);
-        m_rsize = t.m_rsize;
-        
-        m_writebuffer = std::move(t.m_writebuffer);
-        m_wsize = t.m_wsize;
-
-        m_socket = std::move(t.m_socket);
-
-        m_isClose = std::move(t.m_isClose);
-
-        t.m_tp = Type::None;
-        t.m_readbuffer.clear();
-        t.m_rsize = 0;
-
-        t.m_writebuffer.clear();
-        t.m_wsize = 0;
-
-        t.m_isClose = false;
-    }
-
-    IOContext& operator= (IOContext &&r) noexcept
-    {
-        m_tp = r.m_tp;
-        m_readbuffer = std::move(r.m_readbuffer);
-        m_rsize = r.m_rsize;
-
-        m_writebuffer = std::move(r.m_writebuffer);
-        m_wsize = r.m_wsize;
-
-        m_socket = std::move(r.m_socket);
-
-        m_isClose = std::move(r.m_isClose);
-
-        r.m_tp = Type::None;
-        r.m_readbuffer.clear();
-        r.m_rsize = 0;
-
-        r.m_writebuffer.clear();
-        r.m_wsize = 0;
-
-        r.m_isClose = false;
-
-        return *this;
-    }
+    IOContext(IOContext &&t) = delete;
+    IOContext& operator= (IOContext &&r) noexcept = delete;
 
     IOContext(IOContext &) = delete;
     IOContext& operator= (IOContext &) = delete;
@@ -106,7 +67,7 @@ struct IOContext
     {
         if (m_socket.get()==nullptr)
         {
-            assert(!"STOP GetSocjet");
+            assert(!"STOP GetSocket");
         }
         return m_socket;
     }
@@ -156,14 +117,30 @@ struct IOContext
         m_tp = tp;
     }
     
-    void CloseLater()
+    void CloseSocket()
     {
-        m_isClose = true;
+        m_isClose.test_and_set(std::memory_order_release);
     }
 
-    bool IsClose()
+    std::string GetReason() const
     {
-        return m_isClose;
+        return mReason;
+    }
+
+    bool IsCloseSocket()
+    {
+        return m_isClose.test(std::memory_order_acquire);
+    }
+
+    void CloseLater(const std::string& reason)
+    {
+        mReason = reason;
+        m_closeLater = true;
+    }
+
+    bool IsCloseLater()
+    {
+        return m_closeLater;
     }
     
     void Update(IOContext::Type contextType, SocketType socketType)

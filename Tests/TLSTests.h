@@ -40,7 +40,6 @@ static void StartTLSServer()
     std::stop_token st;
     auto ctx = server.WaitClients(st);
     auto tls = ctx->GetSocket();
-    //tls->Accept();
 
     std::cout << "READ";
     Buffer packet;
@@ -48,17 +47,14 @@ static void StartTLSServer()
     if (result<0)
     {
         perror ("Readpacket ");
-        std::cout << "error packet read " << result << std::endl;
-    //    return;
+        std::cout << "error packet read (server) " << result << std::endl;
      }
-
 
     auto [_, result1] = tls->WritePacket(packet, packet.size(), 0 );
     if (result1<0)
     {
         perror ("Writepacket ");
-        std::cout << "error packet write " << result1 << std::endl;
-      //  return;
+        std::cout << "error packet write (server) " << result1 << std::endl;
     }
 
 }
@@ -84,26 +80,22 @@ void TestTLSSndRcv()
     if (!tls.Connect( "127.0.0.1"))
     {
         std::cout << "Error tls connection" << std::endl;
-      //  return;
     }
 
     Buffer packetGet = HTTPRequest::CreateGET("127.0.0.1", "8080");
     auto [size,result1] = tls.WritePacket(packetGet, packetGet.size(), 0);
-    if (result1<=0)
+    if (result1<0)
     {
         perror ("Writepacket ");
-        std::cout << "error packet write " << result1 << std::endl;
-      //  return;
+        std::cout << "error packet write(client) " << result1 << std::endl;
     }
-
 
     Buffer packet;
     auto [_, result] = tls.ReadPacket(packet, MaxBufferSize, 0);
-    if (result<=0)
+    if (result<0)
     {
         perror ("Readpacket ");
-        std::cout << "error packet read " << result << std::endl;
-        //return;
+        std::cout << "error packet read(client) " << result << std::endl;
      }
 
     thr.join();

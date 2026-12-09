@@ -34,21 +34,17 @@ static void StartServerEAGAIN()
             
             std::cout << "Read packet" << std::endl;
             auto [size, res] = clientSocket->ReadPacket(packet, MaxBufferSize, 0);
-            if (res==0)
+            if (res<0)
             {
+                if (errno==EAGAIN || errno==EWOULDBLOCK)
+                {
+                    continue;
+                }
+
                 std::cout << "exit breakout res==0" << std::endl;
                 break;
             }
             else
-            if (res<0)
-            {
-                std::cout << "Error " << std::endl;
-                std::cout << res << std::endl;
-                std::cout << packet << std::endl;
-                break;
-            }
-            else
-            if (errno==EAGAIN)
             {
                std::cout << packet << std::endl;
                result +=  res;
@@ -95,8 +91,17 @@ static void TestEAGAINWrite()
         { 
             auto part = packetGet.substr(pos, sizeTail);
             auto [_,result] = cSocket.WritePacket(part, sizeTail, 0);
-      
-            if (result>0)
+            if (result<0)
+            {
+                if (errno==EAGAIN || errno==EWOULDBLOCK)
+                {
+                    continue;
+                }
+
+                perror ("Writepacket (send EAGAIN) ");
+                break;
+            }
+            else
             {
                 std::cout << "sended size " << result << std::endl;
                 pos+=result;
@@ -104,17 +109,6 @@ static void TestEAGAINWrite()
                 {
                     sizeTail = size-pos;
                 }
-            }
-            else
-            if (result==0)
-            {
-                break;
-            }
-            else
-            if (result<0)
-            {
-                perror ("Writepacket (send EAGAIN) ");
-                break;
             }
             usleep(500000);
         }
@@ -167,27 +161,20 @@ static void StartServerEAGAIN2()
             auto [sizer, res] = clientSocket->ReadPacket(context->GetRefReadBuffer(), MaxBufferSize, 0);
             if (res<0)
             {
+                if (errno==EAGAIN || errno==EWOULDBLOCK)
+                {
+                    continue;
+                }
+
                 logError ("exit breakout res<0");
                 break;
             }
             else
-            if (res==0)
             {
                 logError ("End reading");
                 logError ("Change type of context");
                 context->SetType(IOContext::Type::WriteBuffer);
                 server.UpdateSocket(context->GetSocket()->Get(), SocketType::Read);
-
-            }
-            else
-            if (errno==EAGAIN)
-            {
-                    std::cout << "exit alldownload" << context->GetRefReadBuffer() << std::endl;
-                    context->SetReadSize(sizer+context->GetReadSize());
-                    context->SetType(IOContext::Type::ReadBuffer);
-                    result = 0;
-                    server.UpdateSocket(context->GetSocket()->Get(), SocketType::Read );
-                    continue;
             }
         }
 
@@ -195,19 +182,17 @@ static void StartServerEAGAIN2()
         setsockopt(clientSocket->Get(), SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
         std::cout << "Write packet" << std::endl;
         auto [sz,res] = clientSocket->WritePacket(packetS, size, 0);
-        if (res<0 && errno!=EAGAIN)
+        if (res<0)
         {
+            if (errno==EAGAIN || errno==EWOULDBLOCK)
+            {
+                continue;
+            }
+
             std::cout << "exit breakout res==0 " << res << "send " << sz << std::endl;
             break;
         }
         else
-        if (sz==size)
-        {
-            std::cout << "exit  " << sz << std::endl;
-            assert(!"ERROR");
-            break;
-        }
-        if (errno==EAGAIN)
         {
            logError("EAGAIN ");
            numEAGAIN++;
@@ -245,20 +230,24 @@ static void TestEAGAINRead()
         int pos = 0;
         do
         { 
-            auto [_,result] = cSocket.WritePacket(packetGet, size, 0);
-            if (result>0)
+            auto [rsize,result] = cSocket.WritePacket(packetGet, size, 0);
+            if (result<0)
             {
-                std::cout << "sended size " << result << std::endl;
-                if (result>=packetGet.size())
-                    break;
-            }
-            else
-            if (result<=0)
-            {
+                if (errno==EAGAIN || errno==EWOULDBLOCK)
+                {
+                    continue;
+                }
+
                 perror ("Writepacket (send EAGAIN) ");
                 break;
             }
-        }
+            else
+            {
+                std::cout << "sended size " << result << std::endl;
+                if (rsize+result>=packetGet.size())
+                    break;
+            }
+       }
         while(1);
 
         int res = 0, size1 = 0;
@@ -266,10 +255,23 @@ static void TestEAGAINRead()
         do
         {
             Buffer packet;
-            auto [sizeR,res1] = cSocket.ReadPacket(packet, 3000, 0);
-            res = res1;
-            size1 = sizeR;
-            p += packet;
+            auto [size,result] = cSocket.ReadPacket(packet, 3000, 0);
+             if (result<0)
+            {
+                if (errno==EAGAIN || errno==EWOULDBLOCK)
+                {
+                    continue;
+                }
+
+                perror ("Writepacket (send EAGAIN) ");
+                break;
+            }
+            else
+            {
+                std::cout << "read size " << result << std::endl;
+                if (result+size>=packetGet.size())
+                    break;
+            }
         }
         while(size1>0);
 

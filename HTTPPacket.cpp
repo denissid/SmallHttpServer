@@ -29,8 +29,11 @@ string ExtractField(const Buffer& buffer, const string &field)
     return buffer.substr(bValue, eValue-bValue);
 }
 
-bool IsBlankLine(const int offset, const Buffer &buffer)
-{ 
+bool IsBlankLine(const size_t offset, const Buffer &buffer)
+{
+    if (buffer.empty())
+        return false;
+
     static const string endPacket = "\r\n\r\n";
     auto eSize = endPacket.size();
     if (offset>=eSize)
@@ -46,9 +49,8 @@ Packet Parse (const Buffer& buffer)
 {
 	Packet packet;
 
- //   std::cout << buffer; 
-//	WriteLog("Parse ");
-//	WriteLog(HTTPPacket::Split(buffer));
+    //WriteLog("Parse ");
+    //WriteLog(HTTPPacket::Split(buffer));
 
     //parse header example: GET /index.html HTTP/1.1
 	size_t i = buffer.find("\r\n");
@@ -86,9 +88,11 @@ Packet Parse (const Buffer& buffer)
 
     //extract HTTP/1.1
 	size_t v = header.find_first_of("H", z);
-    string httpVersion = header.substr(v, i-v);
-    //std::cout << httpVersion << std::endl;
-	packet.AddParam("httpver", httpVersion);
+    if (v!=std::string::npos)
+    {
+        string httpVersion = header.substr(v, i-v);
+	    packet.AddParam("httpver", httpVersion);
+    }
 
     const std::string nameField = "Connection";
     string valueConnection = ExtractField(buffer, nameField);
@@ -142,7 +146,6 @@ inline std::string getKeepAliveString(bool isKeepAlive)
     return isKeepAlive ? "keep-alive" : "close";
 }
 
-
 namespace HTTPRequest 
 {
         Buffer CreateGET (const string& host, const string& port)
@@ -159,7 +162,6 @@ namespace HTTPRequest
         }
 }
 
-
 namespace HTTPResponses
 {
 
@@ -167,14 +169,11 @@ Buffer Create200(const string& dataFile, const string &contentType, bool isKeepA
 {
 	//Buffer buffer ("HTTP/1.0 200 OK\r\n");
 	Buffer buffer ("HTTP/1.1 200 OK\r\n");
-    static const string end = "\r\n\r\n";
-	buffer += "Content-length: " + to_string(dataFile.size()) /*+ to_string(end.size()+2)*/ + "\r\n"
+	buffer += "Content-length: " + to_string(dataFile.size()) + "\r\n"
 	+ "Connection: "+getKeepAliveString(isKeepAlive)+"\r\n"
 	+ "Content-Type: "+contentType +"\r\n"
 	+ "\r\n"
 	+ dataFile;
-    //+ end;
- 
 
 	return buffer;
 }
@@ -191,11 +190,11 @@ Buffer Create400(bool isKeepAlive)
 Buffer Create404 (bool isKeepAlive)
 {
 	
-    string body = "<html> <head> <title>Not Found</title> </head> <body> <p>404 Request file not found.</p></body></html>";
-    string buffer ("HTTP/1.0 404 Not Found\r\n");
+    static string body = "<html> <head> <title>Not Found</title> </head> <body> <p>404 Request file not found.</p></body></html>";
+    string buffer ("HTTP/1.1 404 Not Found\r\n");
 		buffer += "Content-Type: text/html\r\n";
 	   	buffer += "Content-length: " + to_string(body.size()) + "\r\n";
-		buffer += "Connection: "+getKeepAliveString(isKeepAlive)+"\r\n\r\n" + body+"\r\n\r\n";
+		buffer += "Connection: "+getKeepAliveString(isKeepAlive)+"\r\n\r\n" + body;
 
 	return buffer;
 }

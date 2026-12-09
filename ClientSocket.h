@@ -7,9 +7,10 @@
 
 class ClientSocket: public Socket
 {
-	    int m_socket;
+        int m_socket;
+        bool m_isNonBlock = true;
 
-	public:
+    public:
 
 		ClientSocket (int socket);
 
@@ -27,13 +28,15 @@ class ClientSocket: public Socket
 
         ClientSocket(ClientSocket &&s)
         {
-            m_socket = s.m_socket;
+            m_socket = std::move(s.m_socket);
+            m_isNonBlock = std::move(s.m_isNonBlock);
             s.m_socket = -1;
         }
 
         ClientSocket& operator= (ClientSocket &&s)
         {
-            m_socket = s.m_socket;
+            m_socket = std::move(s.m_socket);
+            m_isNonBlock = std::move(s.m_isNonBlock);
             s.m_socket = -1;
             return *this;
         }
