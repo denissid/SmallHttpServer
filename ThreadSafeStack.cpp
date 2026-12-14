@@ -10,6 +10,7 @@ using namespace std::chrono_literals;
 void ThreadSafeStack::AddContext(std::shared_ptr<IOContext> i)
 {
     {
+        log("socket added", i->GetSocket()->Get());
 	    unique_lock lock (m_mutex);
 	    m_stack.push(i);
     }
@@ -30,7 +31,6 @@ std::expected<std::shared_ptr<IOContext>, ThreadStackErr> ThreadSafeStack::GetCo
         return std::unexpected(ThreadStackErr::INTERRUPTED);
     }
 
-
 	std::unique_lock lock(m_mutex);
 	cv.wait_for(lock, st, 5s, [this, st]{return !m_stack.empty() || st.stop_requested();});
 
@@ -45,8 +45,10 @@ std::expected<std::shared_ptr<IOContext>, ThreadStackErr> ThreadSafeStack::GetCo
         return std::unexpected(ThreadStackErr::TIMEOUT);
     }
 
-	auto s = std::move(m_stack.front());
+	auto s = m_stack.front();
 	m_stack.pop();
+
+    log("socket remove from queue", s->GetSocket()->Get());
 	return s;
 }
 

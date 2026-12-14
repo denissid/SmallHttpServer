@@ -48,25 +48,23 @@ Server::Server (): m_epoll(-1), m_tlsContext(true)
     epoll_ctl(m_epoll, EPOLL_CTL_ADD, m_wake_fd, &ev);
 }
 
-std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
+
+void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
 {
     static auto updateCallback = [this](int i, SocketType tp) {
      UpdateSocket(i, tp);
     };
 
-   static auto deleteCallback = [this](int i) {
+    static auto deleteCallback = [this](int i) {
      DeleteSocket(i);
     };
 
     do
     {
-        //log("before removed ", m_contexts.size() );
-        int cdel = erase_if(m_contexts, [this](auto &pair)
+      int cdel = erase_if(m_contexts, [this](auto &pair)
                 {
-                    if (pair.second->IsCloseSocket())
+                    if (pair.second->IsCloseContext())
                     {
-                        DeleteSocket(pair.first);
-                        pair.second->GetSocket()->Close();
                         log("socket closed (", pair.first,")", pair.second->GetReason());
                         return true;
                     }
@@ -78,7 +76,7 @@ std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
         }
 
 		epoll_event Events[max_events] = {0};
-		size_t countEvents = epoll_wait(m_epoll, Events, max_events, -1);
+		size_t countEvents = epoll_wait(m_epoll, Events, max_events, 1);
 		if (countEvents==-1)
 		{
             if (errno == EINTR)
@@ -86,22 +84,23 @@ std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
                 //strace fix
                 continue;
             }
-			perror("WaitClient ");
+			perror("epoll waits ");
 			throw NetException("Error epoll_wait create");
 		}
 
 		for ( size_t i = 0; i < countEvents; ++i)
 		{
             int socket = Events[i].data.fd;
+
             if (socket==m_wake_fd)
             {
                 uint64_t val=0;
                 read(m_wake_fd, &val, sizeof(val));
                 log("epoll_wait interrupted via eventfd!");
-                return {nullptr};
+                return ;
             }
 
-            auto it =  m_serverSockets.find(socket);
+            auto it = m_serverSockets.find(socket);
 
 			if (it!=end(m_serverSockets))
 			{
@@ -114,7 +113,9 @@ std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
                         auto socket =  s->Accept(acceptor);
                         auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socket), updateCallback, deleteCallback);
                         auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
-                        return r.first->second;
+                        stack.AddContext(r.first->second);
+                        if (isRet)
+                            return;
                     }
                     else
                     {
@@ -125,8 +126,6 @@ std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
                         {
                             countEvents = 0;
                             logError("client socket return error ", std::strerror(errno), " client socket {", clientSocket,"} " );
-                            break;
-
                             throw NetException("acceptor return error ");
                         }
 
@@ -145,20 +144,21 @@ std::shared_ptr<IOContext> Server::WaitClients(std::stop_token st)
                     auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socketPtr), updateCallback, deleteCallback);
                     auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
                     assert(r.second);
-                    return r.first->second;
+                    stack.AddContext(r.first->second);
+                    if (isRet)
+                       return;
                 }
                 else
                 {
                     log("use already created client socket ", s->second->GetSocket()->Get());
-                    return s->second;
+                    stack.AddContext(s->second);
+                    if(isRet)
+                        return;
                 }
 		    }
         }
 	}
 	while(!st.stop_requested());
-
-    logError("Wait clients returned 0");
-    return nullptr;
 }
 
 void Server::DeleteSocket (int socket)
@@ -209,11 +209,11 @@ void Server::AddClientSocket(int socket, SocketType st, bool isUpdate)
     epoll_event event = {0};
 	event.data.fd = socket;
 
-    int flag = EPOLLIN;
-    if (st==SocketType::Write)
-       flag |= EPOLLOUT;
+    int flag = st==SocketType::Write ? EPOLLOUT : EPOLLIN;
 
-	event.events = flag | EPOLLONESHOT;
+	event.events = flag | EPOLLONESHOT | EPOLLRDHUP;
+
+    logError("epoll_ctl udate ", isUpdate, " socket ", socket, "events ", event.events );
 	int err = epoll_ctl(m_epoll, isUpdate ? EPOLL_CTL_MOD : EPOLL_CTL_ADD, socket, &event);
     if (err==-1)
 	{

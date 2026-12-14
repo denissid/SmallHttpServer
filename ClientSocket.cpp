@@ -24,7 +24,7 @@ using namespace std;
 
 ClientSocket::ClientSocket (int socket):m_socket(socket)
 {
-        log("SOCKET ", m_socket);
+        log("SOCKET (", m_socket,")");
         //todo 
         int flag = 1;
         setsockopt(m_socket, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag));
@@ -83,7 +83,7 @@ void ClientSocket::Close()
 {
 	if (m_socket!=-1)
 	{
-		log( "Client Socket Closed ", m_socket );
+		log( "Client Socket Closed (", m_socket,") " );
 		shutdown(m_socket, SHUT_RDWR);
 		close(m_socket);
 		m_socket = -1;

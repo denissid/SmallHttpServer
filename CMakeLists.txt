@@ -15,7 +15,7 @@ set (SOURCES_FILES  Options.cpp Server.cpp  ClientSocket.cpp
     ServerSocket.cpp TLSContext.cpp TLSSocket.cpp SocketHelper.cpp)
 
 #set (CMAKE_CXX_FLAGS "-std=c++26 -O0 -g -pthread -Wl,--wrap=__cxa_throw")
-set (CMAKE_CXX_FLAGS "-std=c++26 -O4  -pthread -Wl,--wrap=__cxa_throw")
+set (CMAKE_CXX_FLAGS "-std=c++26 -O0  -pthread -Wl,--wrap=__cxa_throw")
 
 find_package(OpenSSL REQUIRED)
 

@@ -8,6 +8,7 @@
 #include "Socket.h"
 #include "ServerSocket.h"
 #include "IOContext.h"
+#include "ThreadSafeStack.h"
 
 class Server 
 {
@@ -22,7 +23,7 @@ class Server
 		Server ();
 		~Server ();
 
-		std::shared_ptr<IOContext> WaitClients(std::stop_token st);
+		void AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet=false);
         void CreateEpoll();
 
         int GetStopFd()

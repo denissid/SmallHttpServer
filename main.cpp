@@ -88,13 +88,7 @@ int main (int argc, char** argv)
         this_thread::sleep_for(1s);
 		do
 		{
-			auto context = server.WaitClients(token);
-            size_t size = stack.GetSize();
-            if (size>0)
-            {
-                logError("Size thread stack777 ", size);
-            }
-			stack.AddContext(context);
+			server.AddClients(token, stack);
         }
 		while(!token.stop_requested());
 

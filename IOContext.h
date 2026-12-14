@@ -47,9 +47,11 @@ struct IOContext
 
     ~IOContext()
     {
-        log("Context close~", m_socket->Get() );
-        m_del(m_socket->Get());
-        m_socket->Close();
+        if (m_socket->Get()>=0)
+        {
+            m_del(m_socket->Get()); //send to epoll to close socket
+            m_socket->Close();
+        }
     }
 
     IOContext(IOContext &&t) = delete;
@@ -119,6 +121,16 @@ struct IOContext
     
     void CloseSocket()
     {
+        if (m_socket->Get()>=0)
+        {
+            m_del(m_socket->Get()); //send to epoll to close socket
+            m_socket->Close();
+        }
+        m_isClose.test_and_set(std::memory_order_release);
+    }
+
+    void CloseContext()
+    {
         m_isClose.test_and_set(std::memory_order_release);
     }
 
@@ -127,12 +139,12 @@ struct IOContext
         return mReason;
     }
 
-    bool IsCloseSocket()
+    bool IsCloseContext()
     {
         return m_isClose.test(std::memory_order_acquire);
     }
 
-    void CloseLater(const std::string& reason)
+    void CloseSocketLater(const std::string& reason)
     {
         mReason = reason;
         m_closeLater = true;

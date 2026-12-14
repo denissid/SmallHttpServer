@@ -25,8 +25,15 @@ static void StartServer()
                         2000, false, false);
         server.AddSocket(std::move(ssocket) );
         
+
+        ThreadSafeStack stack;
         std::stop_token st;
-        auto ctx = server.WaitClients(st);
+        server.AddClients(st, stack, true);
+        auto r = stack.GetContext(st);
+        if (!r)
+            assert(!"context error");
+        auto ctx = *r;
+
         auto clientSocket = ctx->GetSocket();
 
       //  Log() << "descriptor " + std::to_string(clientSocket->Get()) << std::endl;
@@ -39,8 +46,7 @@ static void StartServer()
             perror ("Readpacket ");
             std::cout << "error packet read " << result << std::endl;
             return;
-         }
-
+        }
 
         auto [_, result1] = clientSocket->WritePacket(packet, packet.size(), 0);
         if (result1<0)

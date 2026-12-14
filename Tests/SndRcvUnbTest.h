@@ -27,12 +27,21 @@ static void StartServerEAGAIN()
         Buffer packet;
         int result = 0;
 
+        ThreadSafeStack stack;
         std::stop_token st;
+
+        std::cout << "Wait clients(server)" << std::endl;
         do {
-            auto ctx = server.WaitClients(st);
+            server.AddClients(st, stack, true);
+            std::cout << "GET clients(server)" << std::endl;
+            auto r = stack.GetContext(st);
+            if (!r)
+                assert(!"context error");
+            auto ctx = *r;
+
             auto clientSocket = ctx->GetSocket();
             
-            std::cout << "Read packet" << std::endl;
+            std::cout << "Read packet(server)" << std::endl;
             auto [size, res] = clientSocket->ReadPacket(packet, MaxBufferSize, 0);
             if (res<0)
             {
@@ -45,9 +54,14 @@ static void StartServerEAGAIN()
                 break;
             }
             else
+            if (size==0)
             {
-               std::cout << packet << std::endl;
-               result +=  res;
+                break;
+            }
+            else
+            {
+               std::cout << "server receive" << std::endl;
+               result +=  size;
                std::cout << result << std::endl;
                if (result>=300)
                {
@@ -72,7 +86,7 @@ static void TestEAGAINWrite()
     std::cout << "Start test EAGAIN Write" << std::endl;
     std::jthread thr (StartServerEAGAIN);
 
-    sleep(2);
+    sleep(5);
     int s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
 
     {
@@ -82,15 +96,13 @@ static void TestEAGAINWrite()
         Buffer packetGet = HTTPRequest::CreateGET("127.0.0.1", "49001");
 
         int size = packetGet.size();
-        std::cout << "send packet with size " << size << std::endl; 
         int sizeTail = size/3;
-        std::cout << "send buffer with size " << sizeTail << std::endl;
 
         int pos = 0;
         do
         { 
             auto part = packetGet.substr(pos, sizeTail);
-            auto [_,result] = cSocket.WritePacket(part, sizeTail, 0);
+            auto [send, result] = cSocket.WritePacket(part, sizeTail, 0);
             if (result<0)
             {
                 if (errno==EAGAIN || errno==EWOULDBLOCK)
@@ -102,9 +114,14 @@ static void TestEAGAINWrite()
                 break;
             }
             else
+            if (result==0)
             {
-                std::cout << "sended size " << result << std::endl;
-                pos+=result;
+                break;
+            }
+            else
+            {
+                std::cout << "sended size (client)" << result << std::endl;
+                pos+=send;
                 if (pos+sizeTail>size)
                 {
                     sizeTail = size-pos;
@@ -143,7 +160,6 @@ static void StartServerEAGAIN2()
 
     int result = 0;
 
-    std::stop_token st;
 
     Buffer packetS = CreatePacket();
     size_t size = packetS.size();
@@ -151,9 +167,15 @@ static void StartServerEAGAIN2()
 
     int numEAGAIN = 0;
     int pos = 0;
+    ThreadSafeStack stack;
+    std::stop_token st;
 
     do {
-        auto context = server.WaitClients(st);
+        server.AddClients(st, stack, true);
+        auto r = stack.GetContext(st);
+        if (!r)
+            assert(!"context error");
+        auto context = *r;
         auto clientSocket = context->GetSocket();
 
         if (context->GetType()==IOContext::Type::ReadBuffer)

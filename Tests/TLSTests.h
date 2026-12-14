@@ -36,12 +36,16 @@ static void StartTLSServer()
     auto ssocket = std::make_unique <ServerSocket> ("127.0.0.1", "ip4", 
                     8080, false, true);
     server.AddSocket(std::move(ssocket));
-  
+
+    ThreadSafeStack stack;
     std::stop_token st;
-    auto ctx = server.WaitClients(st);
+    server.AddClients(st, stack, true);
+    auto r = stack.GetContext(st);
+    if (!r)
+        assert(!"context error");
+    auto ctx = *r;
     auto tls = ctx->GetSocket();
 
-    std::cout << "READ";
     Buffer packet;
     auto [size, result] = tls->ReadPacket(packet, MaxBufferSize, 0);
     if (result<0)

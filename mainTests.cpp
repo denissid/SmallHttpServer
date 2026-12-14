@@ -7,7 +7,7 @@
 
 int main (int argc, char** argv)
 {
-    /*TestExtract();
+    TestExtract();
     TestGETParse();
     TestHttpVersion();
     TestSplit();
@@ -19,7 +19,7 @@ int main (int argc, char** argv)
 
     TestTLSCreating();
     TestTLSSndRcv();
-*/
+
     TestEAGAINWrite();
     TestEAGAINRead();
 	return 0;

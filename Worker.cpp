@@ -266,6 +266,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
             auto ctx = stack.GetContext(st);
             if (!ctx)
             {
+                auto& context = *ctx;
                 auto err = ctx.error();
                 continue;
             }
@@ -274,7 +275,8 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
             auto socket = context->GetSocket();
             if (socket==nullptr)
             {
-                context->CloseLater("Context empty");
+                logError("socket is null");
+                context->CloseSocket();
                 continue;
             }
 
@@ -284,8 +286,8 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
 
             if (!socket->IsAlive())
             {
-                context->CloseLater("Socket is not Alive");
                 logError("Socket is not alive");
+                context->CloseSocket();
                 continue;
             }
 
@@ -293,63 +295,65 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
             {
                 case IOContext::Type::ReadBuffer:
                 {
-                    int poffset = context->GetReadSize();
-                    auto [offsetr, res] = socket->ReadPacket(context->GetRefReadBuffer(), MaxBufferSize, poffset);
+                    //logError("wait read");
+                    auto [offsetr, res] = socket->ReadPacket(context->GetRefReadBuffer(), MaxBufferSize, context->GetReadSize());
                     if (res<0)
                     {
+                       logError ("res<0");
                         if (errno==EAGAIN || errno==EWOULDBLOCK)
                         {
-                            context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
-                            break;
-                        }
-
-                        context->CloseLater("socket read error");
-                        logError ("exit breakout res<0");
-                    }
-                    else
-                    {
-                        if (context->GetRefReadBuffer().empty())
-                        {
-                            context->CloseLater("buffer empty");
-                            continue;
+                           context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
                         }
                         else
                         {
-                            if (!HTTPPacket::IsBlankLine(offsetr, context->GetRefReadBuffer()))
-                            {
-                                log ("CONTINUE READ ");
-                                context->SetReadSize(offsetr+context->GetReadSize()+res);
-                                context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
-                            }
-                            else
-                            {
-                                Packet packet = HTTPPacket::Parse(context->GetRefReadBuffer());
-                                auto typeConnection = packet.GetConnection();
-                                if (typeConnection!=Packet::Connection::KeepAlive)
-                                {
-                                    log("close socket Later (field close, or empty field connection)");
-                                    context->CloseLater("packet not keep alive");//!!!after write
-                                }
-                                //else we have keep alive
-
-                                if (packet.IsGETMethod())
-                                {
-                                    auto respond = Commander::CreateRespond (packet, directory);
-                                    context->SetWriteSize(respond.size());
-                                    context->SetWriteBuffer(respond);
-                                }
-                                else
-                                {
-                                    logError("close socket method GET absent in packet");
-                                    context->CloseLater("bad packet");
-                                    continue;
-                                }
-
-                                context->Update(IOContext::Type::WriteBuffer, SocketType::Read);
-                          }
+                            logError ("exit breakout res<0");
+                            context->CloseSocket();
+                            break;
                         }
+                    }
+                    else
+                    if (offsetr==0)
+                    {
+                        context->CloseSocket();
+                        logError ("offsetr==0");
+                        break;
+                    }
+                    else
+                     if (!HTTPPacket::IsBlankLine(offsetr, context->GetRefReadBuffer()))
+                     {
 
-                   }
+                        log ("CONTINUE READ ");
+                        context->SetReadSize(offsetr+context->GetReadSize());
+                        context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                        break;
+                    }
+
+                    log ("buffer parse ");
+                    Packet packet = HTTPPacket::Parse(context->GetRefReadBuffer());
+                    auto typeConnection = packet.GetConnection();
+                    if (typeConnection!=Packet::Connection::KeepAlive)
+                    {
+                        log("close socket Later (field close, or empty field connection)");
+                        context->CloseSocketLater("packet doesn't contain keep alive");//!!!after write
+                        break;
+                    }
+                    //else we have keep alive
+
+                    if (packet.IsGETMethod())
+                    {
+                        auto respond = Commander::CreateRespond (packet, directory);
+                        context->SetWriteSize(respond.size());
+                        context->SetWriteBuffer(respond);
+
+                        context->Update(IOContext::Type::WriteBuffer, SocketType::Read);
+                    }
+                    else
+                    {
+                        logError("close socket method GET absent in packet");
+                        context->CloseSocket();
+                        break;
+                    }
+
                 }
                 case IOContext::Type::WriteBuffer:
                 {
@@ -365,39 +369,31 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         else
                         {
                             logError("close socket error of write");
-                            context->CloseLater("send error socket");
+                            context->CloseSocket();
                         }
                     }
                     else
                     {
-                        int size = context->GetWriteSize();
-                        if (result==0 && size>0)
+                        size_t size = context->GetWriteSize();
+                        size_t rest = size - offsetw;
+                        if (rest>0)
                         {
-                            context->Update(IOContext::Type::WriteBuffer, SocketType::Write);
-                            break;
-                        }
-                        else
-                        if (size<context->GetRefWriteBuffer().size())
-                        {
-                            context->SetWriteSize(size - offsetw + result);
+                            context->SetWriteSize(rest);
                             context->Update(IOContext::Type::WriteBuffer, SocketType::Write);
                             continue;
                         }
-                    }
-                    log ("send responce succesfully offset ", offsetw, ", ", result);
-                    context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
-                    if (context->IsCloseLater())
-                    {
-                        context->CloseSocket();
+
+                        log ("send responce succesfully offset ", offsetw, ", ", result);
+                        context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                        if (context->IsCloseLater())
+                        {
+                            context->CloseSocket();
+                        }
                     }
                 }
             }
-
-            log("return socket in epoll");
-
         }
         while(!st.stop_requested());
-
 	}
 	catch (const std::exception& e)
 	{
