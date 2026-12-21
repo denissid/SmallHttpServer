@@ -5,6 +5,10 @@ TLSSocket::TLSSocket(int socket, TLSContext *context): m_socket(socket), m_conte
     CreateSSL(socket, context);
 }
 
+TLSSocket::TLSSocket(int socket, SSL *ssl): m_socket(socket), m_ssl(ssl)
+{
+}
+
 TLSSocket::~TLSSocket()
 {
     Close();
@@ -22,12 +26,19 @@ void TLSSocket::Close()
 bool TLSSocket::Connect(const std::string &hostname)
 { 
     if (m_ssl==nullptr)
-        CreateSSL(m_socket, m_context);
+        m_ssl = CreateSSL(m_socket, m_context);
 
-    if (!SSL_set_tlsext_host_name(m_ssl, hostname.data()))
+    if (m_ssl==nullptr)
     {
+        std::cout << "Error creating m_ssl ";
+        return false;
+    }
+
+    if (SSL_set_tlsext_host_name(m_ssl, hostname.c_str())!=1)
+    {
+        std::cout << "Error hostname " << hostname << " '";
         ERR_print_errors_fp(stderr);
-        std::cout << "Error hostname " << std::endl;
+        std::cout << "' <-- " << std::endl;
         return false;
     }
 
@@ -92,9 +103,8 @@ bool TLSSocket::Accept()
 
     if (SSL_accept(m_ssl)<=0)
     {
-        std::cout << "Error SSL accept" << std::endl;
+        logError ("Error SSL accept");
         ERR_print_errors_fp(stderr);
-        shutdown();
         SSL_free(m_ssl);
         m_ssl = nullptr;
 
@@ -107,12 +117,12 @@ bool TLSSocket::Accept()
 
 std::tuple<int, ssize_t> TLSSocket::ReadPacket (Buffer& buffer, size_t size, size_t offset) const
 {
-    return Read (buffer, size, offset, m_ssl, false, 0);
+    return Read (buffer, size, offset, m_ssl, true, 0);
 }
 
  std::tuple<int, ssize_t> TLSSocket::WritePacket(const Buffer& buffer, size_t size, size_t offset) const
 {
-    return Write(buffer, size, offset, m_ssl, false,0);
+    return Write(buffer, size, offset, m_ssl, true,0);
 }
 
 void TLSSocket::shutdown()
@@ -121,16 +131,15 @@ void TLSSocket::shutdown()
         SSL_shutdown(m_ssl);
 }
 
-void TLSSocket::CreateSSL(int socket, TLSContext *context)
+SSL* TLSSocket::CreateSSL(int socket, TLSContext *context)
 { 
-    m_ssl = SSL_new(context->Get());
-    if(!m_ssl)
+    SSL* ssl = SSL_new(context->Get());
+    if(!ssl)
     {
         std::cout << "Error SSL_new" << std::endl;
     }
 
-    SSL_set_fd(m_ssl, socket);
+    SSL_set_fd(ssl, socket);
+    return ssl;
 }
-
-
 

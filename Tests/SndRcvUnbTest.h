@@ -6,6 +6,7 @@
 #include "ServerSocket.h"
 #include "Logger.h"
 
+#include <sys/epoll.h>
 #include <cstring>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -68,7 +69,7 @@ static void StartServerEAGAIN()
                     std::cout << "exit alldownload" << std::endl;
                     break;
                }
-               server.UpdateSocket( ctx->GetSocket()->Get(), SocketType::Read);
+               server.UpdateClientSocket( ctx->GetSocket()->Get(), EPOLLIN, false, nullptr, nullptr);
             }
         }
         while(1);
@@ -196,7 +197,7 @@ static void StartServerEAGAIN2()
                 logError ("End reading");
                 logError ("Change type of context");
                 context->SetType(IOContext::Type::WriteBuffer);
-                server.UpdateSocket(context->GetSocket()->Get(), SocketType::Read);
+                server.UpdateClientSocket(context->GetSocket()->Get(), EPOLLIN,  false, nullptr, nullptr);
             }
         }
 
@@ -225,7 +226,7 @@ static void StartServerEAGAIN2()
            }
 
            context->SetType(IOContext::Type::WriteBuffer);
-           server.UpdateSocket(context->GetSocket()->Get(), SocketType::Write);
+           server.UpdateClientSocket(context->GetSocket()->Get(), EPOLLOUT, false, nullptr, nullptr);
         }
     }
     while(1);

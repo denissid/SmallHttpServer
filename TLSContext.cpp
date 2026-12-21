@@ -20,7 +20,6 @@ TLSContext::TLSContext(bool isServer)
         std::cout << "Error use cerificate file" << std::endl;
         return;
     }
-
 }
 
 TLSContext::~TLSContext()
@@ -33,6 +32,3 @@ SSL_CTX *TLSContext::Get() const
 {
     return m_ctx;
 }
-
-
-

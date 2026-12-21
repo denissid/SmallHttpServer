@@ -22,6 +22,7 @@ class TLSSocket: public Socket
     public:
 
         TLSSocket(int socket, TLSContext *context);
+        TLSSocket(int socket, SSL *ssl);
         ~TLSSocket();
 
         bool Connect(const std::string &hostname);
@@ -38,14 +39,17 @@ class TLSSocket: public Socket
             return m_socket;
         }
 
+        void* GetSSL() const
+        {
+            return (void*)m_ssl;
+        }
+
         void shutdown();
 
         TLSSocket(const TLSSocket&) = delete;
         TLSSocket &operator= (const TLSSocket &) = delete;
 
-    private:
-
-        void CreateSSL(int socket, TLSContext *context);
+        static SSL* CreateSSL(int socket, TLSContext *context);
         
 };
 

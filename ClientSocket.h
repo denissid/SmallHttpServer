@@ -24,6 +24,11 @@ class ClientSocket: public Socket
             return m_socket;
         }
 
+        void* GetSSL() const
+        {
+            return nullptr;
+        }
+
 		~ClientSocket ();
 
         ClientSocket(ClientSocket &&s)

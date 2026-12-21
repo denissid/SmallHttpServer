@@ -2,13 +2,6 @@
 #include "Buffer.h"
 #include <tuple>
 
-enum class SocketType
-{
-    Read,
-    Write,
-    None
-};
-
 class Socket
 {
     public:
@@ -18,6 +11,7 @@ class Socket
         virtual void SetTimeout() = 0;
         virtual bool IsAlive() const = 0;
         virtual int Get() const = 0;
+        virtual void* GetSSL() const = 0;
         virtual void Close() = 0;
 
         virtual ~Socket() {}

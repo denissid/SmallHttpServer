@@ -23,6 +23,7 @@
 #include "Logger.h"
 #include "ClientSocket.h"
 #include "Options.h"
+#include "EpollInfo.h"
 
 using namespace std;
 
@@ -30,6 +31,43 @@ using namespace std;
 namespace 
 {
 	const int max_events = 2000;
+    void printEventInfo(epoll_event &ev)
+    {
+        logError("ei==nullptr ", ev.data.fd, ev.events);
+        switch(ev.events)
+        {
+            case EPOLLIN:
+                {
+                    log("EPOLLIN");
+                    break;
+                }
+            case EPOLLOUT:
+                {
+                    log("EPOLLOUT");
+                    break;
+                }
+            case EPOLLRDHUP:
+                {
+                    log("EPOLLRDHUP");
+                    break;
+                }
+            case EPOLLPRI:
+                {
+                    log("EPOLLPRI");
+                    break;
+                }
+            case EPOLLERR:
+                {
+                    log("EPOLLERR");
+                    break;
+                }
+            case EPOLLHUP:
+                {
+                    log("EPOLLHUP");
+                    break;
+                }
+        }
+    }
 }
 
 Server::Server (): m_epoll(-1), m_tlsContext(true)
@@ -44,15 +82,16 @@ Server::Server (): m_epoll(-1), m_tlsContext(true)
     m_wake_fd = eventfd(0, O_NONBLOCK|FD_CLOEXEC);
     epoll_event ev{};
     ev.events = EPOLLIN;
-    ev.data.fd = m_wake_fd;
+    ev.data.ptr = (void*)new EpollInfo(SocketState::INTERRUPT, m_wake_fd, false, nullptr);
+
     epoll_ctl(m_epoll, EPOLL_CTL_ADD, m_wake_fd, &ev);
 }
 
 
 void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
 {
-    static auto updateCallback = [this](int i, SocketType tp) {
-     UpdateSocket(i, tp);
+    static auto updateCallback = [this](int socket, int stype, bool isSecure, SSL* ssl, EpollInfo * ei) {
+     UpdateClientSocket(socket, stype, isSecure, ssl, ei);
     };
 
     static auto deleteCallback = [this](int i) {
@@ -76,7 +115,7 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
         }
 
 		epoll_event Events[max_events] = {0};
-		size_t countEvents = epoll_wait(m_epoll, Events, max_events, 1);
+		size_t countEvents = epoll_wait(m_epoll, Events, max_events, -1);
 		if (countEvents==-1)
 		{
             if (errno == EINTR)
@@ -90,61 +129,88 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
 
 		for ( size_t i = 0; i < countEvents; ++i)
 		{
-            int socket = Events[i].data.fd;
-
-            if (socket==m_wake_fd)
+            EpollInfo* ei = (EpollInfo*)Events[i].data.ptr;
+            if (ei==nullptr)
             {
+                printEventInfo(Events[i]);
+                break;
+            }
+            int socket = ei->m_socket;
+
+            logError("socket ", socket);
+            if (ei->m_socketState==SocketState::INTERRUPT)
+            {
+                logError("INTERRUPTION ");
                 uint64_t val=0;
                 read(m_wake_fd, &val, sizeof(val));
                 log("epoll_wait interrupted via eventfd!");
-                return ;
-            }
+                delete ei;
 
-            auto it = m_serverSockets.find(socket);
-
-			if (it!=end(m_serverSockets))
-			{
-                    log("master socket ", socket);
-                    auto &s = it->second;
-                    if (s->IsSecure())
-                    {
-                        log("Connect to secure socket 8080 ");
-                        Acceptor acceptor(s->Get(), &m_tlsContext);
-                        auto socket =  s->Accept(acceptor);
-                        auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socket), updateCallback, deleteCallback);
-                        auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
-                        stack.AddContext(r.first->second);
-                        if (isRet)
-                            return;
-                    }
-                    else
-                    {
-                        log("Connect to  socket  2000 socket for acceptor ", s->Get());
-                        Acceptor acceptor(s->Get());
-                        int clientSocket  = acceptor.AcceptSocket();
-                        if (clientSocket<0)
-                        {
-                            countEvents = 0;
-                            logError("client socket return error ", std::strerror(errno), " client socket {", clientSocket,"} " );
-                            throw NetException("acceptor return error ");
-                        }
-
-                        SetNonblock(clientSocket);
-                        AddClientSocket(clientSocket, SocketType::Read, false);
-                    }
+                return;
             }
             else
+            if (ei->m_socketState==SocketState::ACCEPT)
             {
-                log("client socket ", socket);
+                logError("accept ");
+
+                Acceptor acceptor(socket);
+                int acceptSocket  = acceptor.AcceptSocket();
+                if (acceptSocket<0)
+                {
+                    countEvents = 0;
+                    logError("client socket return error ", std::strerror(errno), " client socket {", socket,"} " );
+                    throw NetException("acceptor return error ");
+                }
+
+                if (!ei->m_isSecure)
+                {
+                    logError("accept not secure i= ", i," n= ", countEvents);
+                    SetNonblock(acceptSocket);
+                    AddClientSocket(acceptSocket, EPOLLIN, EPOLL_CTL_ADD, SocketState::CLIENT, false);
+                }
+                else
+                {
+                   int res = SSLAccept(EPOLL_CTL_ADD, ei, acceptSocket, &m_tlsContext);
+                   if (res)
+                        AddClientSocket(socket, EPOLLIN, EPOLL_CTL_MOD, SocketState::CLIENT, true, ei->m_ssl );
+                }
+            }
+            else
+            if (ei->m_socketState==SocketState::ACCEPT_SSL)
+            {
+                int res = SSLAccept(EPOLL_CTL_MOD, ei, socket, &m_tlsContext);
+                if (res)
+                {
+                    std::cout << "Using cipher" << SSL_get_cipher(ei->m_ssl) << std::endl;
+                    AddClientSocket(socket, EPOLLIN, EPOLL_CTL_MOD, SocketState::CLIENT, true, ei->m_ssl );
+                }
+            }
+            else
+            if (ei->m_socketState==SocketState::CLIENT)
+            {
                 auto s = m_contexts.find(socket);
                 if (s==end(m_contexts))
                 {
-                    log("Create client socket and context ");
-                    auto socketPtr = std::make_unique<ClientSocket>(socket);
-                    auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(socketPtr), updateCallback, deleteCallback);
+
+                    unique_ptr<Socket> usocket;
+
+                    if (!ei->m_isSecure)
+                    {
+                        log("Create client socket and context ");
+                        usocket = std::make_unique<ClientSocket>(socket);
+                    }
+                    else
+                    {
+                        log("Create client secure socket and context ");
+                        auto ssl = ei->m_ssl;
+                        usocket = std::make_unique<TLSSocket>(socket, ssl);
+                    }
+
+                    auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(usocket), updateCallback, deleteCallback, (EpollInfo*)Events[i].data.ptr);
                     auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
                     assert(r.second);
                     stack.AddContext(r.first->second);
+
                     if (isRet)
                        return;
                 }
@@ -155,11 +221,52 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
                     if(isRet)
                         return;
                 }
-		    }
+            }
+
         }
 	}
 	while(!st.stop_requested());
 }
+
+bool Server::SSLAccept(int addFlag, EpollInfo *eInfo, int acceptSocket, TLSContext *context)
+{
+    SSL* ssl = nullptr;
+    if (eInfo->m_ssl==nullptr)
+    {
+        log("create SSL ");
+        ssl = TLSSocket::CreateSSL(acceptSocket, context);
+    }
+    else
+        ssl = eInfo->m_ssl;
+
+    log("SSL accept ");
+    SetNonblock(acceptSocket);
+
+    int rets = SSL_accept(ssl);
+    if (rets<=0)
+    {
+        logError ("Error SSL accept" ,rets);
+        int ret = SSL_get_error(ssl, rets);
+        if (ret==SSL_ERROR_WANT_READ || ret==SSL_ERROR_WANT_WRITE)
+        {
+            int rwflag = ret==SSL_ERROR_WANT_READ ? EPOLLIN : EPOLLOUT;
+
+            AddClientSocket(acceptSocket, rwflag, addFlag, SocketState::ACCEPT_SSL, true, ssl);
+            return false;
+        }
+        else
+        {
+            logError ("Error SSL_get_error" ,ret);
+            ERR_print_errors_fp(stderr);
+            logError ("free ssl");
+            SSL_free(ssl);
+            ssl = nullptr;
+            return false;
+        }
+    }
+    return true;
+}
+
 
 void Server::DeleteSocket (int socket)
 {
@@ -169,6 +276,7 @@ void Server::DeleteSocket (int socket)
     logError("del socket fromt epoll", socket) ;
     epoll_event event = {0};
 	event.data.fd = socket;
+
 	int err = epoll_ctl(m_epoll, EPOLL_CTL_DEL, socket, &event);
 
 	if (err==-1)
@@ -179,15 +287,16 @@ void Server::DeleteSocket (int socket)
 
 void Server::AddSocket(std::unique_ptr<ServerSocket> s)
 {
-    AddSocket(s->Get());
+    AddSocket(s->Get(), s->IsSecure());
     m_serverSockets.insert({s->Get(), std::move(s)});
 }
 
-void Server::AddSocket (int socket)
+void Server::AddSocket (int socket, bool isSecure)
 {
     epoll_event event = {0};
-	event.data.fd = socket;
+    event.data.ptr = (void*)new EpollInfo(SocketState::ACCEPT, socket, isSecure, nullptr);
 	event.events = EPOLLIN;
+
 	int err = epoll_ctl(m_epoll, EPOLL_CTL_ADD, socket, &event);
     if (err==-1)
 	{
@@ -196,28 +305,46 @@ void Server::AddSocket (int socket)
 	}
 }
 
-void Server::UpdateSocket(int socket, SocketType socketType)
+void Server::AddClientSocket(int socket, int st, int updateFlag, SocketState nextState, bool secure, SSL* ssl, EpollInfo *ei)
 {
-    AddClientSocket(socket, socketType, true);
-}
-
-void Server::AddClientSocket(int socket, SocketType st, bool isUpdate)
-{
-    if (st==SocketType::None)
-        throw NetException ("Unknown socket type");
-
     epoll_event event = {0};
-	event.data.fd = socket;
+    EpollInfo *ci = new EpollInfo(nextState, socket, secure, ssl);
+    event.data.ptr = (void*)ci;
 
-    int flag = st==SocketType::Write ? EPOLLOUT : EPOLLIN;
+    int flag = st;
 
 	event.events = flag | EPOLLONESHOT | EPOLLRDHUP;
 
-    logError("epoll_ctl udate ", isUpdate, " socket ", socket, "events ", event.events );
-	int err = epoll_ctl(m_epoll, isUpdate ? EPOLL_CTL_MOD : EPOLL_CTL_ADD, socket, &event);
+    logError("epoll_ctl udate ", updateFlag, " socket ", socket, " events ", event.events, "is secure", secure, " event.data.ptr", event.data.ptr );
+	int err = epoll_ctl(m_epoll, updateFlag, socket, &event);
+	//int err = epoll_ctl(m_epoll, isUpdate ? EPOLL_CTL_MOD : EPOLL_CTL_ADD, socket, &event);
     if (err==-1)
 	{
-		logError("epoll_ctl add non blocksocket ", errno, " socket ", socket, " update ", isUpdate );
+		logError("epoll_ctl add non blocksocket ", errno, " socket ", socket, " update ", updateFlag );
+        logError("epoll_ctl socket  ", m_epoll);
+	}
+}
+
+void Server::UpdateClientSocket(int socket, int st, bool isSecure, SSL* ssl, EpollInfo *ei)
+{
+    epoll_event event = {0};
+    int flag = st;
+
+    EpollInfo *currentEpollInfo = nullptr;
+    if (ei==nullptr)
+        currentEpollInfo = new EpollInfo(SocketState::CLIENT, socket, isSecure, ssl);
+    else
+        currentEpollInfo = ei;
+
+    event.data.ptr = (void*)currentEpollInfo;
+	event.events = flag | EPOLLONESHOT | EPOLLRDHUP;
+
+    logError("epoll_ctl update  socket ", socket, " events ", event.events  );
+	int err = epoll_ctl(m_epoll, EPOLL_CTL_MOD, socket, &event);
+	//int err = epoll_ctl(m_epoll, isUpdate ? EPOLL_CTL_MOD : EPOLL_CTL_ADD, socket, &event);
+    if (err==-1)
+	{
+		logError("epoll_ctl add non blocksocket ", errno, " socket ", socket, " update"  );
         logError("epoll_ctl socket  ", m_epoll);
 	}
 }

@@ -6,6 +6,7 @@
 #include "Exceptions.h"
 #include "ThreadSafeStack.h"
 
+#include <sys/epoll.h>
 #include <thread>
 #include <iostream>
 #include <fstream>
@@ -302,7 +303,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                        logError ("res<0");
                         if (errno==EAGAIN || errno==EWOULDBLOCK)
                         {
-                           context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                           context->Update(IOContext::Type::ReadBuffer, EPOLLIN);
                         }
                         else
                         {
@@ -322,13 +323,13 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                      if (!HTTPPacket::IsBlankLine(offsetr, context->GetRefReadBuffer()))
                      {
 
-                        log ("CONTINUE READ ");
+                        log ("CONTINUE READ offsetr ", offsetr," res ", res);
                         context->SetReadSize(offsetr+context->GetReadSize());
-                        context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                        context->Update(IOContext::Type::ReadBuffer, EPOLLIN);
                         break;
                     }
 
-                    log ("buffer parse ");
+                    log ("buffer parse  ", offsetr);
                     Packet packet = HTTPPacket::Parse(context->GetRefReadBuffer());
                     auto typeConnection = packet.GetConnection();
                     if (typeConnection!=Packet::Connection::KeepAlive)
@@ -345,7 +346,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         context->SetWriteSize(respond.size());
                         context->SetWriteBuffer(respond);
 
-                        context->Update(IOContext::Type::WriteBuffer, SocketType::Read);
+                        context->Update(IOContext::Type::WriteBuffer, EPOLLIN);
                     }
                     else
                     {
@@ -364,7 +365,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                     {
                         if (errno==EAGAIN || errno==EWOULDBLOCK)
                         {
-                            context->Update(IOContext::Type::WriteBuffer, SocketType::Write);
+                            context->Update(IOContext::Type::WriteBuffer, EPOLLOUT);
                         }
                         else
                         {
@@ -379,12 +380,12 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         if (rest>0)
                         {
                             context->SetWriteSize(rest);
-                            context->Update(IOContext::Type::WriteBuffer, SocketType::Write);
+                            context->Update(IOContext::Type::WriteBuffer, EPOLLOUT);
                             continue;
                         }
 
                         log ("send responce succesfully offset ", offsetw, ", ", result);
-                        context->Update(IOContext::Type::ReadBuffer, SocketType::Read);
+                        context->Update(IOContext::Type::ReadBuffer, EPOLLIN);
                         if (context->IsCloseLater())
                         {
                             context->CloseSocket();

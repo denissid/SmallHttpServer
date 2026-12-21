@@ -1,10 +1,13 @@
 #pragma once
-#include "Socket.h"
+#include <openssl/ssl.h>
 #include <memory>
 #include <functional>
 #include <cassert>
 
 #include "Logger.h"
+#include "Socket.h"
+#include "EpollInfo.h"
+
 struct IOContext
 {
 
@@ -30,7 +33,7 @@ struct IOContext
     std::shared_ptr<Socket> m_socket;
     //used at the end of completing to update the state of context and socket
     //it changes state of socket in epoll
-    std::function<void(int, SocketType)> m_updater;
+    std::function<void(int, int, bool, SSL*, EpollInfo*)> m_updater;
     //delete socket from epoll
     std::function<void(int)> m_del;
 
@@ -39,8 +42,10 @@ struct IOContext
     bool m_closeLater = false;
     std::string mReason;
 
-    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, SocketType)> f, std::function<void(int)> del)
-        : m_rsize(0), m_wsize(0), m_tp(tp), m_updater(f), m_del(del)
+    EpollInfo *m_EpollInfo = nullptr;
+
+    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, int, bool, SSL*, EpollInfo*)> f, std::function<void(int)> del, EpollInfo* ei)
+        : m_rsize(0), m_wsize(0), m_tp(tp), m_updater(f), m_del(del), m_EpollInfo(ei)
     {
         m_socket = std::move(socket);
     }
@@ -51,6 +56,7 @@ struct IOContext
         {
             m_del(m_socket->Get()); //send to epoll to close socket
             m_socket->Close();
+            delete m_EpollInfo;
         }
     }
 
@@ -155,10 +161,14 @@ struct IOContext
         return m_closeLater;
     }
     
-    void Update(IOContext::Type contextType, SocketType socketType)
+    void Update(IOContext::Type contextType, int socketType)
     {
         SetType(contextType);
-        m_updater(m_socket->Get(), socketType);
+        void* ssl = m_socket->GetSSL();
+        if (ssl)
+            m_updater(m_socket->Get(), socketType, true, (SSL*)ssl, m_EpollInfo);
+        else
+            m_updater(m_socket->Get(), socketType, false, nullptr, m_EpollInfo);
     }
 };
 

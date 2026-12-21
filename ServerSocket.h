@@ -18,7 +18,6 @@ class ServerSocket
 		ServerSocket(const std::string& address, const std::string &family, int port, bool isBlock = false, bool isSecure = false);
         ~ServerSocket();
 
-        std::unique_ptr<Socket> Accept(const Acceptor& acceptor);
         int Get() const;
         bool IsSecure() const;
 

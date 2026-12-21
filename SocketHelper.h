@@ -21,7 +21,6 @@ class Acceptor
 {
 
         int m_socket = -1;
-        TLSContext *m_tlsContext = nullptr;
 
     public:
 
@@ -29,11 +28,6 @@ class Acceptor
         {
         }
 
-        Acceptor (int masterSocket, TLSContext *context): m_socket(masterSocket), m_tlsContext(context)
-        {
-        }
-
-        std::unique_ptr<Socket>  operator() () const;
         int AcceptSocket() const;
 
         Acceptor(const Acceptor& a) = delete;
@@ -47,15 +41,21 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, boo
 {
     buffer.resize(s); //TODO fix it
 
-	int res = 0, offset = o;
+	int res = 0, offset = o, err = 0;
 	do
 	{
 		offset += res;
 
         if constexpr( std::is_integral<T>::value )
+        {
             res = recv(socket, (void*)&buffer[offset], buffer.size()-offset, flags);
+            logError("RECV_READ", buffer.size());
+        }
         else
+        {
             res = SSL_read((SSL*)socket, (void*)&buffer[offset], buffer.size()-offset);
+            logError("SSL_READ", buffer.size());
+        }
 
         if (res>0 && HTTPPacket::IsBlankLine(res, buffer))
         {
@@ -75,7 +75,25 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, boo
 
     if (res<0)
     {
-        logError(" errno recv '", errno, "' res (", res, ")");
+        if constexpr( std::is_integral<T>::value )
+            logError(" errno recv '", strerror(errno), "' res (", res, ")");
+        else
+        {
+            //logError("OpenSSL error socket : ", static_cast<int>(socket) );
+            int ret = SSL_get_error(socket, res);
+            if (ret == SSL_ERROR_SSL)
+            {
+                unsigned long err_code;
+                char err_buf[256];
+                while ((err_code = ERR_get_error()) != 0)
+                {
+                    ERR_error_string_n(err_code, err_buf, sizeof(err_buf));
+                    logError("OpenSSL error (1): ", err_buf);
+                }
+            }
+
+        }
+
         return std::make_tuple(offset,res);
     }
 

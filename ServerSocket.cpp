@@ -70,13 +70,6 @@ ServerSocket::ServerSocket(const std::string& address, const std::string &family
 	listen (m_socket, SOMAXCONN);
 }
 
-std::unique_ptr<Socket> ServerSocket::Accept(const Acceptor& acceptor)
-{	
-    log("Accept socket ");
-
-    return acceptor();
-}
-
 int ServerSocket::Get() const
 {
     return m_socket;
