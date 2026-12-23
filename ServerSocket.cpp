@@ -80,18 +80,32 @@ bool ServerSocket::IsSecure() const
     return m_isSecure;
 }
 
+void ServerSocket::AddEpollInfo(EpollInfo* ep)
+{
+    m_EpollInfo = ep;
+}
+
 ServerSocket::~ServerSocket()
 {
     if (m_socket>=0)
 	    close (m_socket);
+    if (m_EpollInfo!=nullptr)
+    {
+        log ("delete server epoll");
+        delete m_EpollInfo;
+        m_EpollInfo = nullptr;
+    }
 }
 
 ServerSocket& ServerSocket::operator= (ServerSocket&& t)
 {
     m_socket = std::move(t.m_socket);
     m_isSecure = std::move(t.m_isSecure);
+    m_EpollInfo = std::move(t.m_EpollInfo);
     t.m_socket = -1;
     t.m_isSecure = false;
+    t.m_EpollInfo = nullptr;
+
     return *this;
 }
 
@@ -99,7 +113,9 @@ ServerSocket::ServerSocket (ServerSocket&& t)
 {
     m_socket = std::move(t.m_socket);
     m_isSecure = std::move(t.m_isSecure);
+    m_EpollInfo = std::move(t.m_EpollInfo);
     t.m_socket = -1;
     t.m_isSecure = false;
+    t.m_EpollInfo = nullptr;
 }
 

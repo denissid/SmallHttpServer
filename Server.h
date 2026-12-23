@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <utility>
 #include <stop_token>
+#include <list>
 
 #include "Socket.h"
 #include "ServerSocket.h"
@@ -21,6 +22,8 @@ class Server
         std::unordered_map<int, std::unique_ptr<ServerSocket> > m_serverSockets; //if we need or not
         TLSContext m_tlsContext;
 
+        std::list< std::pair<int64_t, EpollInfo*> > m_acceptEpolls;
+        std::map<EpollInfo*, std::list< std::pair<int64_t, EpollInfo*> >::iterator> m_delEpoll; 
 	public:
            
 		Server ();
@@ -42,8 +45,8 @@ class Server
 
     private:
         
-        void AddClientSocket(int socket, int socketType, int flag, SocketState nextState, bool isSecure, SSL* ssl=nullptr, EpollInfo* ei = nullptr);
-        void AddSocket (int socket, bool isSecure);
-        void DeleteSocket (int socket);
+        bool AddClientSocket(int socket, int socketType, int flag, EpollInfo* ep=nullptr);
+        EpollInfo* AddSocket (int socket, bool isSecure);
+        void DeleteSocket (int socket, EpollInfo *ep);
         bool SSLAccept(int addFlag, EpollInfo *eInfo, int acceptSocket, TLSContext *context);
 };

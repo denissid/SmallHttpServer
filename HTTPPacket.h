@@ -96,7 +96,7 @@ namespace HTTPResponses
 		Buffer Create200 (const std::string& dataFile, const std::string &contentType, bool isKeepAlive=true);
 
         Buffer Create400(bool isKeepAlive=false);
-		Buffer Create404 (bool isKeepAlive=true);
+		Buffer Create404 (bool isKeepAlive=false);
 }
 
 namespace FileHelper 

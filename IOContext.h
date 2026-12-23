@@ -35,7 +35,7 @@ struct IOContext
     //it changes state of socket in epoll
     std::function<void(int, int, bool, SSL*, EpollInfo*)> m_updater;
     //delete socket from epoll
-    std::function<void(int)> m_del;
+    std::function<void(int, EpollInfo*)> m_del;
 
     std::atomic_flag m_isClose { false };
 
@@ -44,7 +44,7 @@ struct IOContext
 
     EpollInfo *m_EpollInfo = nullptr;
 
-    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, int, bool, SSL*, EpollInfo*)> f, std::function<void(int)> del, EpollInfo* ei)
+    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, int, bool, SSL*, EpollInfo*)> f, std::function<void(int, EpollInfo*)> del, EpollInfo* ei)
         : m_rsize(0), m_wsize(0), m_tp(tp), m_updater(f), m_del(del), m_EpollInfo(ei)
     {
         m_socket = std::move(socket);
@@ -54,10 +54,11 @@ struct IOContext
     {
         if (m_socket->Get()>=0)
         {
-            m_del(m_socket->Get()); //send to epoll to close socket
+            m_del(m_socket->Get(), m_EpollInfo); //send to epoll to close socket
             m_socket->Close();
-            delete m_EpollInfo;
+
         }
+        DeleteEpollInfo();
     }
 
     IOContext(IOContext &&t) = delete;
@@ -129,7 +130,7 @@ struct IOContext
     {
         if (m_socket->Get()>=0)
         {
-            m_del(m_socket->Get()); //send to epoll to close socket
+            m_del(m_socket->Get(), m_EpollInfo); //send to epoll to close socket
             m_socket->Close();
         }
         m_isClose.test_and_set(std::memory_order_release);
@@ -169,6 +170,16 @@ struct IOContext
             m_updater(m_socket->Get(), socketType, true, (SSL*)ssl, m_EpollInfo);
         else
             m_updater(m_socket->Get(), socketType, false, nullptr, m_EpollInfo);
+    }
+
+    private:
+    void DeleteEpollInfo() 
+    {
+        if (m_EpollInfo!=nullptr)
+        {
+            delete m_EpollInfo;
+            m_EpollInfo = nullptr;
+        }
     }
 };
 

@@ -4,7 +4,7 @@ int Acceptor::AcceptSocket() const
 { 
     sockaddr_storage clientAddress = {0};
     socklen_t clientLen = sizeof(clientAddress);
-    log("accept socket ");
+    log("accept socket ", m_socket);
     int clientSocket = accept (m_socket, (sockaddr*)&clientAddress, &clientLen);
     if (clientSocket<0)
     {
@@ -12,13 +12,13 @@ int Acceptor::AcceptSocket() const
         return -1;
     }
 
-    log("accept donee ", clientSocket);
+    log("accept done ", clientSocket);
     char address_buffer[100]={0};
     getnameinfo((sockaddr*) &clientAddress, clientLen, address_buffer, sizeof(address_buffer),
             0, 0, NI_NUMERICHOST);
 
     std::string s(address_buffer);
-    log(s);
+    log("socket addres ", s);
     
     return clientSocket;
 }
