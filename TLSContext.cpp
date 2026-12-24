@@ -17,8 +17,8 @@ TLSContext::TLSContext(bool isServer)
         !SSL_CTX_use_PrivateKey_file(m_ctx, "certificates/key.pem", SSL_FILETYPE_PEM) )
     {
         SSL_CTX_free(m_ctx);
-        std::cout << "Error use cerificate file" << std::endl;
-        return;
+        SSL_CTX_free(m_ctx);
+        throw  std::runtime_error("Error use cerificate file");
     }
 }
 

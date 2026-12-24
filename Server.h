@@ -16,14 +16,15 @@ enum class SocketState;
 
 class Server 
 {
+        TLSContext m_tlsContext;
 	    int m_epoll = -1;
         int m_wake_fd  = -1;
         std::unordered_map<int, std::shared_ptr<IOContext> > m_contexts;
-        std::unordered_map<int, std::unique_ptr<ServerSocket> > m_serverSockets; //if we need or not
-        TLSContext m_tlsContext;
+        std::unordered_map<int, std::unique_ptr<ServerSocket> > m_serverSockets; //TODO: do we need or not
 
         std::list< std::pair<int64_t, EpollInfo*> > m_acceptEpolls;
         std::map<EpollInfo*, std::list< std::pair<int64_t, EpollInfo*> >::iterator> m_delEpoll; 
+
 	public:
            
 		Server ();
@@ -38,15 +39,14 @@ class Server
         }
 
         void AddSocket(std::unique_ptr<ServerSocket> s);
-        void UpdateClientSocket(int socket, int st, bool isSecure, SSL* ssl, EpollInfo *ei);
+        void UpdateClientSocket(int socket, int st, bool isSecure, SSL *ssl, EpollInfo *ei);
 
 		Server(const Server&) = delete;
 		Server& operator= (const Server&) = delete;
 
     private:
         
-        bool AddClientSocket(int socket, int socketType, int flag, EpollInfo* ep=nullptr);
+        bool AddClientSocket(int socket, int socketType, int flag, EpollInfo *ep=nullptr);
         EpollInfo* AddSocket (int socket, bool isSecure);
         void DeleteSocket (int socket, EpollInfo *ep);
-        bool SSLAccept(int addFlag, EpollInfo *eInfo, int acceptSocket, TLSContext *context);
 };

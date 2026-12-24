@@ -15,8 +15,8 @@
 
 class TLSSocket: public Socket
 {
-        SSL *m_ssl = nullptr;
         int m_socket = -1;
+        SSL *m_ssl = nullptr;
         TLSContext *m_context=nullptr;
         
     public:

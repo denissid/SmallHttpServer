@@ -58,6 +58,7 @@ struct IOContext
             m_socket->Close();
 
         }
+
         DeleteEpollInfo();
     }
 

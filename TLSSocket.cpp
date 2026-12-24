@@ -16,10 +16,18 @@ TLSSocket::~TLSSocket()
 
 void TLSSocket::Close()
 {
+    shutdown();
+
     if (m_ssl!=nullptr)
     {
-        SSL_free(m_ssl);
-        m_ssl = nullptr;
+       SSL_free(m_ssl);
+       m_ssl = nullptr;
+    }
+
+    if (m_socket>=0)
+    {
+        close(m_socket);
+        m_socket=-1;
     }
 }
 
@@ -127,7 +135,7 @@ std::tuple<int, ssize_t> TLSSocket::ReadPacket (Buffer& buffer, size_t size, siz
 
 void TLSSocket::shutdown()
 {
-    if (m_ssl!=nullptr)
+    if (m_ssl!=nullptr && SSL_is_init_finished(m_ssl) )
         SSL_shutdown(m_ssl);
 }
 
@@ -137,9 +145,17 @@ SSL* TLSSocket::CreateSSL(int socket, TLSContext *context)
     if(!ssl)
     {
         std::cout << "Error SSL_new" << std::endl;
+        close(socket);
+        return nullptr;
     }
 
-    SSL_set_fd(ssl, socket);
+    if (SSL_set_fd(ssl, socket)==0)
+    {
+        SSL_free(ssl);
+        ssl = nullptr;
+        close(socket);
+    }
+
     return ssl;
 }
 
