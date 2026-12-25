@@ -39,7 +39,7 @@ class Server
         }
 
         void AddSocket(std::unique_ptr<ServerSocket> s);
-        void UpdateClientSocket(int socket, int st, bool isSecure, SSL *ssl, EpollInfo *ei);
+        void UpdateClientSocket(int socket, int state,  EpollInfo *ei);
 
 		Server(const Server&) = delete;
 		Server& operator= (const Server&) = delete;

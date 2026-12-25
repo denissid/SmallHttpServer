@@ -90,6 +90,7 @@ void TestTLSSndRcv()
     if (!tls.Connect( "127.0.0.1" ))
     {
         std::cout << "Error tls connection" << std::endl;
+        assert(!"Error tls connection");
     }
 
     Buffer packetGet = HTTPRequest::CreateGET("127.0.0.1", "8080");

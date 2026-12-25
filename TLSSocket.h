@@ -12,21 +12,22 @@
 #include "SocketHelper.h"
 #include "TLSContext.h"
 #include "Socket.h"
+#include "EpollInfo.h"
 
 class TLSSocket: public Socket
 {
         int m_socket = -1;
-        SSL *m_ssl = nullptr;
+        SSLPtr m_ssl = nullptr;
         TLSContext *m_context=nullptr;
         
     public:
 
         TLSSocket(int socket, TLSContext *context);
-        TLSSocket(int socket, SSL *ssl);
+        TLSSocket(int socket, SSLPtr ssl);
         ~TLSSocket();
 
         bool Connect(const std::string &hostname);
-        bool Accept();
+        //bool Accept();
         void SetTimeout ();
         bool IsAlive() const;
         void Close();
@@ -39,9 +40,9 @@ class TLSSocket: public Socket
             return m_socket;
         }
 
-        void* GetSSL() const
+        SSLPtr GetSSL() const
         {
-            return (void*)m_ssl;
+            return m_ssl;
         }
 
         void shutdown();

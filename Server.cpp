@@ -96,8 +96,9 @@ Server::Server (): m_epoll(-1), m_tlsContext(true)
 
 void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
 {
-    static auto updateCallback = [this](int socket, int stype, bool isSecure, SSL* ssl, EpollInfo * ei) {
-     UpdateClientSocket(socket, stype, isSecure, ssl, ei);
+    static auto updateCallback = [this](int socket, int stype, EpollInfo * ei) 
+    {
+     UpdateClientSocket(socket, stype, ei);
     };
 
     static auto deleteCallback = [this](int i, EpollInfo *ep) {
@@ -191,7 +192,7 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
                    log("accept secure i= ", i," n= ", countEvents);
 
                    log("create SSL ");
-                   SSL* ssl = TLSSocket::CreateSSL(acceptSocket, &m_tlsContext);
+                   SSLPtr ssl = std::make_shared<SSLWrapper> (acceptSocket, &m_tlsContext);
 
                    EpollInfo *ci = new EpollInfo(SocketState::CLIENT, acceptSocket, true, ssl);
                    SetNonblock(acceptSocket);
@@ -207,16 +208,14 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
                    {
                        ERR_print_errors_fp(stderr);
                        logError ("free ssl");
-                       SSL_free(ssl);
-                       ssl = nullptr;
+                       ssl.reset();
                    }
                    else
                    {
                         ci->Set(SocketState::CLIENT);
                         if (!AddClientSocket(acceptSocket, EPOLLIN, EPOLL_CTL_ADD, ci))
                         {
-                            SSL_free(ssl);
-                            ssl=nullptr;
+                            ssl.reset();
                             delete ci;
                         }
                         else
@@ -241,7 +240,7 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
                 {
                     ERR_print_errors_fp(stderr);
                     logError ("free ssl");
-                    ei->FreeSSL();
+                    ei->GetSSL().reset();
                }
                else
                {
@@ -276,7 +275,7 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
                     else
                     {
                         log("Create client secure socket and context ");
-                        auto ssl = ei->GET();
+                        auto ssl = ei->GetSSL();
                         usocket = std::make_unique<TLSSocket>(socket, ssl);
                     }
 
@@ -367,7 +366,7 @@ bool Server::AddClientSocket(int socket, int st, int updateFlag, EpollInfo *ep)
     return true;
 }
 
-void Server::UpdateClientSocket(int socket, int st, bool isSecure, SSL* ssl, EpollInfo *ei)
+void Server::UpdateClientSocket(int socket, int st, EpollInfo *ei)
 {
     epoll_event event = {0};
     int flag = st;

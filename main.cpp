@@ -32,7 +32,7 @@ static void sig_handler(int )
 void CreateThreads (const ThreadSafeStack& stack, const std::string& folder)
 {
 	using namespace std;
-	int i = 1;//thread::hardware_concurrency()-1;
+	int i = thread::hardware_concurrency()-1;
 	log("Count of threads ", i);
 	while(i--)
 	{
@@ -52,6 +52,7 @@ int main (int argc, char** argv)
 
     sigaction(SIGINT, &sa, nullptr);
     sigaction(SIGTERM, &sa, nullptr);
+    signal(SIGPIPE, SIG_IGN);
 
 	try
 	{

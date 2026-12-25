@@ -4,10 +4,11 @@
 #include <tuple>
 
 #include "Socket.h"
+#include "EpollInfo.h"
 
 class ClientSocket: public Socket
 {
-        int m_socket;
+        int m_socket=-1;
         bool m_isNonBlock = true;
 
     public:
@@ -24,7 +25,7 @@ class ClientSocket: public Socket
             return m_socket;
         }
 
-        void* GetSSL() const
+        SSLPtr GetSSL() const
         {
             return nullptr;
         }

@@ -69,7 +69,7 @@ static void StartServerEAGAIN()
                     std::cout << "exit alldownload" << std::endl;
                     break;
                }
-               server.UpdateClientSocket( ctx->GetSocket()->Get(), EPOLLIN, false, nullptr, nullptr);
+               server.UpdateClientSocket( ctx->GetSocket()->Get(), EPOLLIN, nullptr);
             }
         }
         while(1);
@@ -197,7 +197,7 @@ static void StartServerEAGAIN2()
                 logError ("End reading");
                 logError ("Change type of context");
                 context->SetType(IOContext::Type::WriteBuffer);
-                server.UpdateClientSocket(context->GetSocket()->Get(), EPOLLIN,  false, nullptr, nullptr);
+                server.UpdateClientSocket(context->GetSocket()->Get(), EPOLLIN, nullptr);
             }
         }
 
@@ -226,7 +226,7 @@ static void StartServerEAGAIN2()
            }
 
            context->SetType(IOContext::Type::WriteBuffer);
-           server.UpdateClientSocket(context->GetSocket()->Get(), EPOLLOUT, false, nullptr, nullptr);
+           server.UpdateClientSocket(context->GetSocket()->Get(), EPOLLOUT, nullptr);
         }
     }
     while(1);

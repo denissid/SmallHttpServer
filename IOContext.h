@@ -33,7 +33,7 @@ struct IOContext
     std::shared_ptr<Socket> m_socket;
     //used at the end of completing to update the state of context and socket
     //it changes state of socket in epoll
-    std::function<void(int, int, bool, SSL*, EpollInfo*)> m_updater;
+    std::function<void(int, int, EpollInfo*)> m_updater;
     //delete socket from epoll
     std::function<void(int, EpollInfo*)> m_del;
 
@@ -44,7 +44,7 @@ struct IOContext
 
     EpollInfo *m_EpollInfo = nullptr;
 
-    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, int, bool, SSL*, EpollInfo*)> f, std::function<void(int, EpollInfo*)> del, EpollInfo* ei)
+    IOContext(IOContext::Type tp, std::unique_ptr<Socket> socket, std::function<void(int, int, EpollInfo*)> f, std::function<void(int, EpollInfo*)> del, EpollInfo* ei)
         : m_rsize(0), m_wsize(0), m_tp(tp), m_updater(f), m_del(del), m_EpollInfo(ei)
     {
         m_socket = std::move(socket);
@@ -166,11 +166,7 @@ struct IOContext
     void Update(IOContext::Type contextType, int socketType)
     {
         SetType(contextType);
-        void* ssl = m_socket->GetSSL();
-        if (ssl)
-            m_updater(m_socket->Get(), socketType, true, (SSL*)ssl, m_EpollInfo);
-        else
-            m_updater(m_socket->Get(), socketType, false, nullptr, m_EpollInfo);
+        m_updater(m_socket->Get(), socketType, m_EpollInfo);
     }
 
     private:

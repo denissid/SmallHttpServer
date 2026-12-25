@@ -1,6 +1,8 @@
 #pragma once 
-#include "Buffer.h"
 #include <tuple>
+
+#include "Buffer.h"
+#include "EpollInfo.h"
 
 class Socket
 {
@@ -11,7 +13,7 @@ class Socket
         virtual void SetTimeout() = 0;
         virtual bool IsAlive() const = 0;
         virtual int Get() const = 0;
-        virtual void* GetSSL() const = 0;
+        virtual SSLPtr GetSSL() const = 0;
         virtual void Close() = 0;
 
         virtual ~Socket() {}

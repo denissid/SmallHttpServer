@@ -53,7 +53,7 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, boo
         }
         else
         {
-            res = SSL_read((SSL*)socket, (void*)&buffer[offset], buffer.size()-offset);
+            res = SSL_read(socket->Get(), (void*)&buffer[offset], buffer.size()-offset);
             logError("SSL_READ", buffer.size());
         }
 
@@ -80,18 +80,8 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, boo
         else
         {
             //logError("OpenSSL error socket : ", static_cast<int>(socket) );
-            int ret = SSL_get_error(socket, res);
-            if (ret == SSL_ERROR_SSL)
-            {
-                unsigned long err_code;
-                char err_buf[256];
-                while ((err_code = ERR_get_error()) != 0)
-                {
-                    ERR_error_string_n(err_code, err_buf, sizeof(err_buf));
-                    logError("OpenSSL error (1): ", err_buf);
-                }
-            }
-
+            socket->PrintError(res);
+            
         }
 
         return std::make_tuple(offset,res);
@@ -112,7 +102,7 @@ std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, siz
         if constexpr( std::is_integral<T>::value )
 		    res = send (socket, &buffer[offset], bsize-offset, MSG_NOSIGNAL);
         else
-            res = SSL_write(socket, &buffer[offset], buffer.size()-offset);
+            res = SSL_write(socket->Get(), &buffer[offset], buffer.size()-offset);
 
         if(nonBlock)
             break;

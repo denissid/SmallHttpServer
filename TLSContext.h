@@ -22,6 +22,7 @@ class TLSContext
         TLSContext& operator= (const TLSContext&) = delete;
 
         friend class TLSSocket;
+        friend class SSLWrapper;
 
     private: 
 
