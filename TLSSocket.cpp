@@ -11,12 +11,14 @@ TLSSocket::TLSSocket(int socket, SSLPtr ssl): m_socket(socket), m_ssl(ssl)
 
 TLSSocket::~TLSSocket()
 {
-    Close();
+    Close(0);
 }
 
-void TLSSocket::Close()
+void TLSSocket::Close(int retCode)
 {
-    shutdown();
+    bool isShutdown = SSL_get_error(m_ssl->Get(), retCode) == SSL_ERROR_ZERO_RETURN;
+    if (isShutdown)
+        shutdown();
 
     if (m_ssl)
     {
@@ -58,25 +60,6 @@ bool TLSSocket::IsAlive() const
     int r = select(m_socket+1, &sockets, NULL, NULL, &tv);
     return r>0;
 }
-/*
-bool TLSSocket::Accept() 
-{ 
-    if (m_ssl==nullptr)
-        CreateSSL(m_socket, m_context);
-
-    if (SSL_accept(m_ssl)<=0)
-    {
-        logError ("Error SSL accept");
-        ERR_print_errors_fp(stderr);
-        SSL_free(m_ssl);
-        m_ssl = nullptr;
-
-        return false;
-    }
-
-    std::cout << "Using " << SSL_get_cipher(m_ssl) << std::endl;
-    return true;
-}*/
 
 std::tuple<int, ssize_t> TLSSocket::ReadPacket (Buffer& buffer, size_t size, size_t offset) const
 {
@@ -93,7 +76,7 @@ void TLSSocket::shutdown()
     if (m_ssl!=nullptr &&  m_ssl->IsInitFinished())
         m_ssl->Shutdown();
 }
-
+/*
 SSL* TLSSocket::CreateSSL(int socket, TLSContext *context)
 { 
     SSL* ssl = SSL_new(context->Get());
@@ -112,5 +95,5 @@ SSL* TLSSocket::CreateSSL(int socket, TLSContext *context)
     }
 
     return ssl;
-}
+}*/
 

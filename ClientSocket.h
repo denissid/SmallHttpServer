@@ -50,7 +50,7 @@ class ClientSocket: public Socket
         ClientSocket(const ClientSocket&) = delete;
         ClientSocket& operator= (const ClientSocket&) = delete;
 
-		void Close();
+		void Close(int retCode);
 };
 
 

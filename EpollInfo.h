@@ -50,7 +50,7 @@ class SSLWrapper
         }
 
         void Release()
-        { 
+        {
             if (m_ssl!=nullptr)
             {
                 SSL_free(m_ssl);
@@ -71,6 +71,30 @@ class SSLWrapper
         ~SSLWrapper()
         {
            Release(); 
+        }
+
+        SSLResult SSLAccept()
+        {
+            log("SSL accept ");
+
+            int rets = SSL_accept(m_ssl);
+            if (rets<=0)
+            {
+                logError ("Error SSL accept" ,rets);
+                int ret = SSL_get_error(m_ssl, rets);
+                if (ret==SSL_ERROR_WANT_READ || ret==SSL_ERROR_WANT_WRITE)
+                {
+                    logError ("Error SSL_get_error ", ret==SSL_ERROR_WANT_READ ? " ERROR_WANT_READ": ret==SSL_ERROR_WANT_WRITE ? "ERROR_WANT_WRITE": std::to_string(ret) );
+                    return ret==SSL_ERROR_WANT_READ ? SSLResult::CONTINUE_READ : SSLResult::CONTINUE_WRITE;
+                }
+                else
+                {
+                    ERR_get_error();
+                    logError ("Error SSL_get_error" ,ret);
+                    return SSLResult::ERROR;
+                }
+            }
+            return SSLResult::READY;
         }
 
         bool Connect(const std::string &hostname)
@@ -180,28 +204,6 @@ class EpollInfo
     bool IsSecure() const
     {
         return m_isSecure;
-    }
-
-    SSLResult SSLAccept(int acceptSocket)
-    {
-        log("SSL accept ");
-
-        int rets = SSL_accept(m_ssl->Get());
-        if (rets<=0)
-        {
-            logError ("Error SSL accept" ,rets);
-            int ret = SSL_get_error(m_ssl->Get(), rets);
-            if (ret==SSL_ERROR_WANT_READ || ret==SSL_ERROR_WANT_WRITE)
-            {
-                return ret==SSL_ERROR_WANT_READ ? SSLResult::CONTINUE_READ : SSLResult::CONTINUE_WRITE;
-            }
-            else
-            {
-                logError ("Error SSL_get_error" ,ret);
-                return SSLResult::ERROR;
-            }
-        }
-        return SSLResult::READY;
     }
 
     void CoutMessage() const

@@ -79,12 +79,12 @@ std::tuple<int, ssize_t> ClientSocket::WritePacket (const Buffer& buffer, size_t
     return Write(buffer, size, offset, m_socket, m_isNonBlock, MSG_NOSIGNAL);
 }
 
-void ClientSocket::Close()
+void ClientSocket::Close(int retCode)
 {
 	if (m_socket!=-1)
 	{
 		log( "Client Socket Closed (", m_socket,") " );
-		shutdown(m_socket, SHUT_RDWR);
+	    shutdown(m_socket, SHUT_RDWR);
 		close(m_socket);
 		m_socket = -1;
 	}
@@ -92,6 +92,6 @@ void ClientSocket::Close()
 
 ClientSocket::~ClientSocket ()
 {
-        Close();
+        Close(0);
 }
 

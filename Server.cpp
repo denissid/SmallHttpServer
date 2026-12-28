@@ -183,83 +183,24 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
                     }
                     else
                     {
-                        m_acceptEpolls.push_back({now(),ci});
-                        m_delEpoll.insert({ci, --m_acceptEpolls.end() });
+                        m_estorage.Add(ci);
                     }
                 }
                 else
                 {
                    log("accept secure i= ", i," n= ", countEvents);
-
-                   log("create SSL ");
-                   SSLPtr ssl = std::make_shared<SSLWrapper> (acceptSocket, &m_tlsContext);
-
-                   EpollInfo *ci = new EpollInfo(SocketState::CLIENT, acceptSocket, true, ssl);
-                   SetNonblock(acceptSocket);
-
-                   auto ares = ci->SSLAccept(acceptSocket);
-                   if (ares==SSLResult::CONTINUE_READ || ares==SSLResult::CONTINUE_WRITE)
-                   {
-                        ci->Set(SocketState::ACCEPT_SSL);
-                        AddClientSocket(acceptSocket, ares==SSLResult::CONTINUE_READ ? EPOLLIN : EPOLLOUT, EPOLL_CTL_ADD, ci);
-                   }
-                   else
-                   if (ares==SSLResult::ERROR)
-                   {
-                       ERR_print_errors_fp(stderr);
-                       logError ("free ssl");
-                       ssl.reset();
-                   }
-                   else
-                   {
-                        ci->Set(SocketState::CLIENT);
-                        if (!AddClientSocket(acceptSocket, EPOLLIN, EPOLL_CTL_ADD, ci))
-                        {
-                            ssl.reset();
-                            delete ci;
-                        }
-                        else
-                        {
-                            m_acceptEpolls.push_back({now(),ci});
-                            m_delEpoll.insert({ci, --m_acceptEpolls.end() });
-                        }
-                   }
+                   AcceptSecure(acceptSocket);
                 }
             }
             else
             if (ei->GetState()==SocketState::ACCEPT_SSL)
             {
-                auto ares = ei->SSLAccept(socket);
-                if (ares==SSLResult::CONTINUE_READ || ares==SSLResult::CONTINUE_WRITE)
-                {
-                    ei->Set(SocketState::ACCEPT_SSL);
-                    AddClientSocket(socket, ares==SSLResult::CONTINUE_READ ? EPOLLIN : EPOLLOUT, EPOLL_CTL_MOD, ei);
-                }
-                else
-                if (ares==SSLResult::ERROR)
-                {
-                    ERR_print_errors_fp(stderr);
-                    logError ("free ssl");
-                    ei->GetSSL().reset();
-               }
-               else
-               {
-                    ei->Set(SocketState::CLIENT);
-                    ei->CoutMessage();
-                    AddClientSocket(socket, EPOLLIN, EPOLL_CTL_MOD, ei);
-               }
+                ContinueAccept(socket, ei);
             }
             else
             if (ei->GetState()==SocketState::CLIENT)
             {
-                auto p =  m_delEpoll.find(ei);
-                if (p!=end(m_delEpoll))
-                {
-                    auto d = p->second;
-                    m_delEpoll.erase(p);
-                    m_acceptEpolls.erase(d);
-                }
-
+                m_estorage.Delete(ei);
 
                 auto s = m_contexts.find(socket);
                 if (s==end(m_contexts))
@@ -303,6 +244,67 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
 	while(!st.stop_requested());
 }
 
+void Server::AcceptSecure(int acceptSocket)
+{
+    SSLPtr ssl = std::make_shared<SSLWrapper> (acceptSocket, &m_tlsContext);
+
+    EpollInfo *ci = new EpollInfo(SocketState::CLIENT, acceptSocket, true, ssl);
+    m_estorage.Add(ci);
+
+    SetNonblock(acceptSocket);
+    auto ares = ssl->SSLAccept();
+    if (ares==SSLResult::CONTINUE_READ || ares==SSLResult::CONTINUE_WRITE)
+    {
+        ci->Set(SocketState::ACCEPT_SSL);
+        AddClientSocket(acceptSocket, ares==SSLResult::CONTINUE_READ ? EPOLLIN : EPOLLOUT, EPOLL_CTL_ADD, ci);
+    }
+    else
+    if (ares==SSLResult::ERROR)
+    {
+        ERR_print_errors_fp(stderr);
+        logError ("free ssl");
+        DeleteSocket(acceptSocket, ci);
+        ssl.reset();
+        close(acceptSocket);
+    }
+    else
+    {
+        ci->Set(SocketState::CLIENT);
+        if (!AddClientSocket(acceptSocket, EPOLLIN, EPOLL_CTL_ADD, ci))
+        {
+            DeleteSocket(acceptSocket, ci);
+            ssl.reset();
+            close(acceptSocket);
+        }
+    }
+}
+
+void Server::ContinueAccept(int socket, EpollInfo *ei)
+{
+    auto ares = ei->GetSSL()->SSLAccept();
+    if (ares==SSLResult::CONTINUE_READ || ares==SSLResult::CONTINUE_WRITE)
+    {
+        ei->Set(SocketState::ACCEPT_SSL);
+        AddClientSocket(socket, ares==SSLResult::CONTINUE_READ ? EPOLLIN : EPOLLOUT, EPOLL_CTL_MOD, ei);
+    }
+    else
+    if (ares==SSLResult::ERROR)
+    {
+        ERR_print_errors_fp(stderr);
+        logError ("free ssl");
+        DeleteSocket(socket, ei);
+        ei->GetSSL().reset();
+        close(socket);
+
+   }
+   else
+   {
+        ei->Set(SocketState::CLIENT);
+        ei->CoutMessage();
+        AddClientSocket(socket, EPOLLIN, EPOLL_CTL_MOD, ei);
+   }
+
+}
 
 void Server::DeleteSocket (int socket, EpollInfo *ep)
 {
@@ -385,12 +387,7 @@ void Server::UpdateClientSocket(int socket, int st, EpollInfo *ei)
 
 Server::~Server ()
 {
-    std::erase_if(m_acceptEpolls, [] (auto& pair)
-            {
-                delete pair.second;
-                return true;
-            }
-            );
+    m_estorage.Erase();
 
     log("contexts ", m_contexts.size() );
     m_contexts.clear();

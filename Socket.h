@@ -14,7 +14,7 @@ class Socket
         virtual bool IsAlive() const = 0;
         virtual int Get() const = 0;
         virtual SSLPtr GetSSL() const = 0;
-        virtual void Close() = 0;
+        virtual void Close(int retCode) = 0;
 
         virtual ~Socket() {}
 };

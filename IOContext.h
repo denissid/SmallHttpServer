@@ -55,7 +55,7 @@ struct IOContext
         if (m_socket->Get()>=0)
         {
             m_del(m_socket->Get(), m_EpollInfo); //send to epoll to close socket
-            m_socket->Close();
+            m_socket->Close(0);
 
         }
 
@@ -127,12 +127,12 @@ struct IOContext
         m_tp = tp;
     }
     
-    void CloseSocket()
+    void CloseSocket(int errCode)
     {
         if (m_socket->Get()>=0)
         {
             m_del(m_socket->Get(), m_EpollInfo); //send to epoll to close socket
-            m_socket->Close();
+            m_socket->Close(errCode);
         }
         m_isClose.test_and_set(std::memory_order_release);
     }

@@ -30,7 +30,7 @@ class TLSSocket: public Socket
         //bool Accept();
         void SetTimeout ();
         bool IsAlive() const;
-        void Close();
+        void Close(int retCode);
 
         std::tuple<int, ssize_t> ReadPacket (Buffer& buffer, size_t size, size_t offset) const;
         std::tuple<int, ssize_t> WritePacket(const Buffer& buffer, size_t size, size_t offset) const;
@@ -50,7 +50,7 @@ class TLSSocket: public Socket
         TLSSocket(const TLSSocket&) = delete;
         TLSSocket &operator= (const TLSSocket &) = delete;
 
-        static SSL* CreateSSL(int socket, TLSContext *context);
+ //       static SSL* CreateSSL(int socket, TLSContext *context);
         
 };
 

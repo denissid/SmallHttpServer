@@ -14,6 +14,11 @@
 struct EpollInfo;
 enum class SocketState;
 
+namespace 
+{
+    uint64_t now();
+}
+
 class Server 
 {
         TLSContext m_tlsContext;
@@ -22,8 +27,39 @@ class Server
         std::unordered_map<int, std::shared_ptr<IOContext> > m_contexts;
         std::unordered_map<int, std::unique_ptr<ServerSocket> > m_serverSockets; //TODO: do we need or not
 
-        std::list< std::pair<int64_t, EpollInfo*> > m_acceptEpolls;
-        std::map<EpollInfo*, std::list< std::pair<int64_t, EpollInfo*> >::iterator> m_delEpoll; 
+        struct EStorage
+        {
+            std::list< std::pair<int64_t, EpollInfo*> > m_acceptEpolls;
+            std::map<EpollInfo*, std::list< std::pair<int64_t, EpollInfo*> >::iterator> m_delEpoll; 
+
+            void Add(EpollInfo *ep)
+            { 
+                m_acceptEpolls.push_back({now(),ep});
+                m_delEpoll.insert({ep, --m_acceptEpolls.end() });
+            }
+
+            void Delete(EpollInfo *ep)
+            {
+                auto p =  m_delEpoll.find(ep);
+                if (p!=end(m_delEpoll))
+                {
+                    auto d = p->second;
+                    m_delEpoll.erase(p);
+                    m_acceptEpolls.erase(d);
+                }
+            }
+
+            void Erase()
+            {
+                std::erase_if(m_acceptEpolls, [] (auto& pair)
+                {
+                    delete pair.second;
+                    return true;
+                }
+                );
+            }
+
+        } m_estorage;
 
 	public:
            
@@ -49,4 +85,7 @@ class Server
         bool AddClientSocket(int socket, int socketType, int flag, EpollInfo *ep=nullptr);
         EpollInfo* AddSocket (int socket, bool isSecure);
         void DeleteSocket (int socket, EpollInfo *ep);
+
+        void AcceptSecure(int acceptSocket);
+        void ContinueAccept(int socket, EpollInfo *ei);
 };

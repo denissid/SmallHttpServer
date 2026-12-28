@@ -277,7 +277,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
             if (socket==nullptr)
             {
                 logError("socket is null");
-                context->CloseSocket();
+                context->CloseSocket(0);
                 continue;
             }
 
@@ -288,7 +288,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
             if (!socket->IsAlive())
             {
                 logError("Socket is not alive");
-                context->CloseSocket();
+                context->CloseSocket(0);
                 continue;
             }
 
@@ -308,14 +308,14 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         else
                         {
                             logError ("exit breakout res<0");
-                            context->CloseSocket();
+                            context->CloseSocket(res);
                             break;
                         }
                     }
                     else
                     if (offsetr==0)
                     {
-                        context->CloseSocket();
+                        context->CloseSocket(res);
                         logError ("offsetr==0");
                         break;
                     }
@@ -351,7 +351,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                     else
                     {
                         logError("close socket method GET absent in packet");
-                        context->CloseSocket();
+                        context->CloseSocket(0);
                         break;
                     }
 
@@ -370,7 +370,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         else
                         {
                             logError("close socket error of write");
-                            context->CloseSocket();
+                            context->CloseSocket(result);
                         }
                     }
                     else
@@ -388,7 +388,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         context->Update(IOContext::Type::ReadBuffer, EPOLLIN);
                         if (context->IsCloseLater())
                         {
-                            context->CloseSocket();
+                            context->CloseSocket(result);
                         }
                     }
                 }
