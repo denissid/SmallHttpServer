@@ -210,20 +210,16 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
 
                     if (!ei->IsSecure())
                     {
-                        log("Create client socket and context ", socket);
                         usocket = std::make_unique<ClientSocket>(socket);
                     }
                     else
                     {
-                        log("Create client secure socket and context ");
                         auto ssl = ei->GetSSL();
                         usocket = std::make_unique<TLSSocket>(socket, ssl);
                     }
 
                     auto context = std::make_shared<IOContext>  (IOContext::Type::ReadBuffer, std::move(usocket), updateCallback, deleteCallback, (EpollInfo*)Events[i].data.ptr);
-                    log("insert contexts socket ",context->GetSocket()->Get());
                     auto r = m_contexts.insert( std::make_pair<int, std::shared_ptr<IOContext> > (context->GetSocket()->Get(), std::move(context)) );
-                    log("number of contexts ", m_contexts.size());
                     assert(r.second);
                     stack.AddContext(r.first->second);
 
@@ -232,7 +228,6 @@ void Server::AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet)
                 }
                 else
                 {
-                    log("use already created client socket ", s->second->GetSocket()->Get());
                     stack.AddContext(s->second);
                     if(isRet)
                         return;
@@ -311,7 +306,7 @@ void Server::DeleteSocket (int socket, EpollInfo *ep)
     if (socket<0)
         return;
 
-    logError("del socket fromt epoll", socket) ;
+    //logError("del socket fromt epoll", socket) ;
     epoll_event event = {0};
 	event.data.ptr = ep;
 
@@ -348,16 +343,13 @@ EpollInfo* Server::AddSocket (int socket, bool isSecure)
 bool Server::AddClientSocket(int socket, int st, int updateFlag, EpollInfo *ep)
 {
     epoll_event event = {0};
-    static int count = 0;
-    log("allocate AccClient ", count, " socket ", socket);
-    count++;
 
     event.data.ptr = (void*)ep;
 
     int flag = st;
 	event.events = flag | EPOLLONESHOT | EPOLLRDHUP;
 
-    logError("epoll_ctl ", updateFlag==EPOLL_CTL_ADD?" Add ":" Update ", " socket ", socket, " events ", event.events, " event.data.ptr", event.data.ptr );
+    //logError("epoll_ctl ", updateFlag==EPOLL_CTL_ADD?" Add ":" Update ", " socket ", socket, " events ", event.events, " event.data.ptr", event.data.ptr );
 	int err = epoll_ctl(m_epoll, updateFlag, socket, &event);
     if (err==-1)
 	{
@@ -376,7 +368,7 @@ void Server::UpdateClientSocket(int socket, int st, EpollInfo *ei)
     event.data.ptr = (void*)ei;
 	event.events = flag | EPOLLONESHOT | EPOLLRDHUP;
 
-    logError("epoll_ctl update  socket ", socket, " events ", event.events, " EpollInfo ", (void*)ei  );
+ //   logError("epoll_ctl update  socket ", socket, " events ", event.events, " EpollInfo ", (void*)ei  );
 	int err = epoll_ctl(m_epoll, EPOLL_CTL_MOD, socket, &event);
     if (err==-1)
 	{

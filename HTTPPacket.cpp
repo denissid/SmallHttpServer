@@ -167,7 +167,6 @@ namespace HTTPResponses
 
 Buffer Create200(const string& dataFile, const string &contentType, bool isKeepAlive)
 {
-	//Buffer buffer ("HTTP/1.0 200 OK\r\n");
 	Buffer buffer ("HTTP/1.1 200 OK\r\n");
 	buffer += "Content-length: " + to_string(dataFile.size()) + "\r\n"
 	+ "Connection: "+getKeepAliveString(isKeepAlive)+"\r\n"

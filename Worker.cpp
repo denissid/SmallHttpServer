@@ -29,7 +29,7 @@ extern "C" {
 
 namespace Commander
 {
-    std::unordered_map<std::string, std::string> cache;
+    thread_local std::unordered_map<std::string, std::string> cache;
 
     Buffer CreateRespond(const Packet &packet, const std::string &directory)
     { 
@@ -72,6 +72,10 @@ namespace Commander
                 s << file.rdbuf();
                 body = s.str();
 
+                Packet::Connection connection = packet.GetConnection();
+                bool isKA = connection==Packet::Connection::KeepAlive ?true:false;
+                body = HTTPResponses::Create200(body, contentType, isKA);
+
                 cache.insert({fullPath, body});
             }
             else
@@ -79,10 +83,7 @@ namespace Commander
                 body = t->second;
             }
 
-            Packet::Connection connection = packet.GetConnection();
-            bool isKA = connection==Packet::Connection::KeepAlive ?true:false;
-
-            message = HTTPResponses::Create200(body, contentType, isKA);
+            message = body;
         }
         else
         {
@@ -296,11 +297,9 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
             {
                 case IOContext::Type::ReadBuffer:
                 {
-                    //logError("wait read");
                     auto [offsetr, res] = socket->ReadPacket(context->GetRefReadBuffer(), MaxBufferSize, context->GetReadSize());
                     if (res<0)
                     {
-                       logError ("res<0");
                         if (errno==EAGAIN || errno==EWOULDBLOCK)
                         {
                            context->Update(IOContext::Type::ReadBuffer, EPOLLIN);
@@ -322,14 +321,12 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                     else
                      if (!HTTPPacket::IsBlankLine(offsetr, context->GetRefReadBuffer()))
                      {
-
                         log ("CONTINUE READ offsetr ", offsetr," res ", res);
                         context->SetReadSize(offsetr+context->GetReadSize());
                         context->Update(IOContext::Type::ReadBuffer, EPOLLIN);
                         break;
                     }
 
-                    log ("buffer parse  ", offsetr);
                     Packet packet = HTTPPacket::Parse(context->GetRefReadBuffer());
                     auto typeConnection = packet.GetConnection();
                     if (typeConnection!=Packet::Connection::KeepAlive)
@@ -359,7 +356,6 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                 case IOContext::Type::WriteBuffer:
                 {
                     size_t offset = context->GetRefWriteBuffer().size() - context->GetWriteSize();
-                    //log("send buffer size ",  context->GetWriteSize(), " offset ", offset);
                     auto [offsetw, result]  = socket->WritePacket(context->GetRefWriteBuffer(), context->GetWriteSize(), offset );
                     if (result<0)
                     {
