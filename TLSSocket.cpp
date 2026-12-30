@@ -52,6 +52,9 @@ void TLSSocket::SetTimeout ()
 
 bool TLSSocket::IsAlive() const 
 {
+    if (m_socket<0)
+        return false;
+
     fd_set sockets;
     FD_ZERO(&sockets);
     FD_SET(m_socket, &sockets);

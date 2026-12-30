@@ -5,6 +5,8 @@
 #include <vector>
 #include <iostream>
 #include <algorithm>
+#include <string_view>
+#include <cassert>
 
 #include "Buffer.h"
 
@@ -38,8 +40,7 @@ struct Packet
         Empty
     };
 
-	void AddParam (const std::string& name, 
-			const std::string& value)
+	void AddParam (const std::string& name, std::string_view value)
 	{
 		params.insert (std::make_pair(name,value));
 	}
@@ -64,8 +65,10 @@ struct Packet
         if (val=="keep-alive")
             return Connection::KeepAlive;
         else
-            if(val=="Close")
-            return Connection::Close;
+            if(val=="close")
+            {
+                return Connection::Close;
+            }
         else
             if (params.at("httpver")=="HTTP/1.1")
             {
@@ -80,9 +83,9 @@ struct Packet
 
 namespace HTTPPacket
 {
-        std::string ExtractField(const Buffer& buffer, const std::string& field);
+        std::string_view ExtractField(std::string_view buffer, std::string_view field);
         bool IsBlankLine(const size_t offset, const Buffer &buffer);
-		Packet Parse (const Buffer& buffer);
+		Packet Parse (std::string_view buffer);
 		std::vector<std::string> Split (const Buffer& buffer);
 }
 

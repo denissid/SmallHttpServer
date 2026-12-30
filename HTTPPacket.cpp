@@ -11,7 +11,7 @@ using namespace std;
 namespace HTTPPacket
 {
 
-string ExtractField(const Buffer& buffer, const string &field)
+string_view ExtractField(string_view buffer, string_view field)
 {
     auto bCommand = buffer.find (field);
     if (bCommand==string::npos)
@@ -45,7 +45,7 @@ bool IsBlankLine(const size_t offset, const Buffer &buffer)
 }
 
 
-Packet Parse (const Buffer& buffer)
+Packet Parse (string_view buffer)
 {
 	Packet packet;
 
@@ -61,7 +61,7 @@ Packet Parse (const Buffer& buffer)
 	}
 
 	size_t b = 0;
-	string header = buffer.substr(b, i-b);
+	auto header = buffer.substr(b, i-b);
 
 	size_t k = header.find(" ");
 	if (k==string::npos)
@@ -70,9 +70,9 @@ Packet Parse (const Buffer& buffer)
 	}
 
     //extract commands (GET, POST ... ) 
-	string typeCommand = header.substr(b, k-b);
+	auto typeCommand = header.substr(b, k-b);
 
-	packet.AddParam("command", typeCommand);
+	packet.AddParam("command", string(typeCommand));
 	
 	k++;//move after space 
 	size_t z = header.find_first_of(" ?", k);
@@ -83,19 +83,19 @@ Packet Parse (const Buffer& buffer)
 	}
 
     //extract path 'index.html'
-	string path = header.substr(k, z-k);
-	packet.AddParam("path", path);
+	auto path = header.substr(k, z-k);
+	packet.AddParam("path", string(path));
 
     //extract HTTP/1.1
 	size_t v = header.find_first_of("H", z);
     if (v!=std::string::npos)
     {
-        string httpVersion = header.substr(v, i-v);
-	    packet.AddParam("httpver", httpVersion);
+        auto httpVersion = header.substr(v, i-v);
+	    packet.AddParam("httpver", string(httpVersion) );
     }
 
-    const std::string nameField = "Connection";
-    string valueConnection = ExtractField(buffer, nameField);
+    string nameField = "Connection";
+    auto valueConnection = ExtractField(buffer, nameField);
     packet.AddParam(nameField, valueConnection);
 
 	return packet;

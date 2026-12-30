@@ -67,7 +67,7 @@ class Server
 		~Server ();
 
 		void AddClients(std::stop_token st, ThreadSafeStack &stack, bool isRet=false);
-        void CreateEpoll();
+        //void CreateEpoll();
 
         int GetStopFd()
         {

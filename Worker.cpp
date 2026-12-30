@@ -72,16 +72,17 @@ namespace Commander
                 s << file.rdbuf();
                 body = s.str();
 
-                Packet::Connection connection = packet.GetConnection();
-                bool isKA = connection==Packet::Connection::KeepAlive ?true:false;
-                body = HTTPResponses::Create200(body, contentType, isKA);
-
+                
                 cache.insert({fullPath, body});
             }
             else
             {
                 body = t->second;
             }
+
+            Packet::Connection connection = packet.GetConnection();
+            bool isKA = connection==Packet::Connection::KeepAlive ?true:false;
+            body = HTTPResponses::Create200(body, contentType, isKA);
 
             message = body;
         }
@@ -220,7 +221,7 @@ void Worker (std::stop_token st, const ThreadSafeStack& stack, const std::string
                     break;
                 }
 
-                Packet packet = HTTPPacket::Parse(buffer);
+                auto packet = HTTPPacket::Parse(buffer);
                 isKA = packet.GetConnection()==Packet::Connection::Close ? false : true;
                 if (packet.IsGETMethod())
                 {
@@ -333,7 +334,6 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                     {
                         log("close socket Later (field close, or empty field connection)");
                         context->CloseSocketLater("packet doesn't contain keep alive");//!!!after write
-                        break;
                     }
                     //else we have keep alive
 

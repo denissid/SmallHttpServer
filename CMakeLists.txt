@@ -14,7 +14,8 @@ set (SOURCES_FILES  Options.cpp Server.cpp  ClientSocket.cpp
     HTTPPacket.cpp  Worker.cpp  ThreadSafeStack.cpp nlohmann/json.hpp Logger.cpp 
     ServerSocket.cpp TLSContext.cpp TLSSocket.cpp SocketHelper.cpp)
 
-#set (CMAKE_CXX_FLAGS "-std=c++26 -fsanitize=address-O0 -g -pthread -Wl,--wrap=__cxa_throw")
+#set (CMAKE_CXX_FLAGS "-std=c++26 -fsanitize=address,undefined -O0 -g -pthread -Wl,--wrap=__cxa_throw")
+#set (CMAKE_CXX_FLAGS "-std=c++26 -fsanitize=undefined,thread -O0 -g -pthread -Wl,--wrap=__cxa_throw")
 set (CMAKE_CXX_FLAGS "-std=c++26 -DNDEBUG -O3  -pthread -Wl,--wrap=__cxa_throw")
 
 find_package(OpenSSL REQUIRED)

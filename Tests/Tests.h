@@ -27,7 +27,8 @@ void TestGETParse()
 
 void TestExtract()
 {
-    auto field = HTTPPacket::ExtractField(buffer, "Connection");
+    std::string name = "Connection";
+    auto field = HTTPPacket::ExtractField(buffer, name );
     std::cout << "'" << field << "'";
     assert (field=="keep-alive");
 }
