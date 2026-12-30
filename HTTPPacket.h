@@ -24,8 +24,6 @@
 	*/
 namespace HTTPParams 
 {
-    static const std::string commnad = "command";
-    //static const std::string connection = "connection";
     static const std::string path = "path";
 }
 

@@ -92,7 +92,7 @@ std::tuple<int, ssize_t> Read (Buffer &buffer, size_t s, size_t o, T socket, boo
 }
 
 template <typename T>
-std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, size_t o, T socket, bool nonBlock, int flags)
+std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t o, T socket, bool nonBlock, int flags)
 {	
     int res = 0, offset = o;
 	do
@@ -100,7 +100,7 @@ std::tuple<int, ssize_t>  Write (std::span<const char> buffer, size_t bsize, siz
 		offset += res;
 
         if constexpr( std::is_integral<T>::value )
-		    res = send (socket, &buffer[offset], bsize-offset, MSG_NOSIGNAL);
+		    res = send (socket, &buffer[offset], buffer.size()-offset, MSG_NOSIGNAL);
         else
             res = SSL_write(socket->Get(), &buffer[offset], buffer.size()-offset);
 

@@ -48,7 +48,7 @@ static void StartServer()
             return;
         }
 
-        auto [_, result1] = clientSocket->WritePacket(packet, packet.size(), 0);
+        auto [_, result1] = clientSocket->WritePacket(packet, 0);
         if (result1<0)
         {
             perror ("Writepacket ");
@@ -81,7 +81,7 @@ static void TestSndRcv()
 
     Buffer packetGet = HTTPRequest::CreateGET("127.0.0.1", "49001");
 
-    auto [_,result1] = cSocket.WritePacket(packetGet, packetGet.size(), 0);
+    auto [_,result1] = cSocket.WritePacket(packetGet, 0);
     if (result1<0)
     {
         perror ("Writepacket ");
