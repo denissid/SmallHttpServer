@@ -22,8 +22,6 @@
 	*/
 namespace HTTPParams 
 {
-    static const std::string commnad = "command";
-    //static const std::string connection = "connection";
     static const std::string path = "path";
 }
 
@@ -64,7 +62,7 @@ struct Packet
         if (val=="keep-alive")
             return Connection::KeepAlive;
         else
-            if(val=="Close")
+            if(val=="close")
             return Connection::Close;
         else
             if (params.at("httpver")=="HTTP/1.1")

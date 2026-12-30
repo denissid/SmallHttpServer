@@ -225,7 +225,7 @@ void Worker (std::stop_token st, const ThreadSafeStack& stack, const std::string
                 if (packet.IsGETMethod())
                 {
                     auto respond = Commander::CreateRespond (packet, directory);
-                    auto [size, result]  = socket->WritePacket(respond, respond.size(), 0);
+                    auto [size, result]  = socket->WritePacket(respond, 0);
                     if (result<0)
                     {
                         if (result<0 && errno==EAGAIN)
@@ -327,6 +327,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                         break;
                     }
 
+                    context->SetReadSize(0);
                     Packet packet = HTTPPacket::Parse(context->GetRefReadBuffer());
                     auto typeConnection = packet.GetConnection();
                     if (typeConnection!=Packet::Connection::KeepAlive)
@@ -356,7 +357,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                 case IOContext::Type::WriteBuffer:
                 {
                     size_t offset = context->GetRefWriteBuffer().size() - context->GetWriteSize();
-                    auto [offsetw, result]  = socket->WritePacket(context->GetRefWriteBuffer(), context->GetWriteSize(), offset );
+                    auto [offsetw, result]  = socket->WritePacket(context->GetRefWriteBuffer(), offset );
                     if (result<0)
                     {
                         if (errno==EAGAIN || errno==EWOULDBLOCK)
@@ -380,6 +381,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
                             continue;
                         }
 
+                        context->SetWriteSize(0);
                         log ("send responce succesfully offset ", offsetw, ", ", result);
                         context->Update(IOContext::Type::ReadBuffer, EPOLLIN);
                         if (context->IsCloseLater())

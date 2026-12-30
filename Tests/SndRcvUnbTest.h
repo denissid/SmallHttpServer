@@ -103,7 +103,7 @@ static void TestEAGAINWrite()
         do
         { 
             auto part = packetGet.substr(pos, sizeTail);
-            auto [send, result] = cSocket.WritePacket(part, sizeTail, 0);
+            auto [send, result] = cSocket.WritePacket(part, sizeTail);
             if (result<0)
             {
                 if (errno==EAGAIN || errno==EWOULDBLOCK)
@@ -204,7 +204,7 @@ static void StartServerEAGAIN2()
         int sndbuf = 2024;
         setsockopt(clientSocket->Get(), SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
         std::cout << "Write packet" << std::endl;
-        auto [sz,res] = clientSocket->WritePacket(packetS, size, 0);
+        auto [sz,res] = clientSocket->WritePacket(packetS, 0);
         if (res<0)
         {
             if (errno==EAGAIN || errno==EWOULDBLOCK)
@@ -253,7 +253,7 @@ static void TestEAGAINRead()
         int pos = 0;
         do
         { 
-            auto [rsize,result] = cSocket.WritePacket(packetGet, size, 0);
+            auto [rsize,result] = cSocket.WritePacket(packetGet, 0);
             if (result<0)
             {
                 if (errno==EAGAIN || errno==EWOULDBLOCK)
