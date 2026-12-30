@@ -340,7 +340,7 @@ void Worker2 (std::stop_token st, const ThreadSafeStack& stack, const std::strin
 
                     if (packet.IsGETMethod())
                     {
-                        auto respond = Commander::CreateRespond (packet, directory);
+                        string respond = Commander::CreateRespond (packet, directory);
                         context->SetWriteSize(respond.size());
                         context->SetWriteBuffer(respond);
 
